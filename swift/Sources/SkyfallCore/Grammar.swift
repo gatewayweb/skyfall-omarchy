@@ -212,6 +212,11 @@ private func splitCompound(_ text: String, lowered: String, separator: String) -
 /// "Scroll down please" and "Go back!" are "scroll down" and "go back". Text to
 /// type or highlight keeps every word, and "press !" keeps its key.
 private func parseSingle(_ lowered: String, original: String) -> Command? {
+    #if os(Linux)
+    if AppIndex.shared.usesDesktop, let order = LinuxApps.orderName(in: withoutPoliteEnding(lowered)) {
+        return .open(names: [order])
+    }
+    #endif
     let takesText = ["type ", "highlight ", "underline "].contains { lowered.hasPrefix($0) }
     if !takesText, let command = parseCommand(withoutPoliteEnding(lowered), original: original) {
         return command

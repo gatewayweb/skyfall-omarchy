@@ -11,7 +11,7 @@ import LinuxDesktop
 // not between them, so that a new version of Skyfall merges without conflicts.
 // ---------------------------------------------------------------------------
 
-enum LinuxApps {
+package enum LinuxApps {
     private static let terminals: Set<String> = [
         "foot", "footclient", "foot-server", "alacritty", "kitty", "com.mitchellh.ghostty", "ghostty",
         "org.wezfurlong.wezterm", "wezterm", "org.gnome.terminal", "org.gnome.ptyxis", "org.gnome.console",
@@ -132,8 +132,22 @@ enum LinuxApps {
         (["wallpaper", "wallpapers", "background", "backgrounds"], "Backgrounds", "appearance.background"),
     ]
 
+    /// The name under which an order of the desktop goes through the rules for
+    /// "open": no application is called that.
+    static func orderName(in request: String) -> String? {
+        DesktopOrder.find(request).map { $0.link }
+    }
+
+    /// True for what `place` gives, which is not an application.
+    package static func isDesktop(_ bundleId: String?) -> Bool {
+        bundleId.map { $0.hasPrefix("omarchy.do.") || $0.hasPrefix("omarchy.menu.") } ?? false
+    }
+
     static func place(for word: String) -> AppRef? {
-        places.first { $0.words.contains(word) }.map {
+        if word.hasPrefix(DesktopOrder.scheme + ":") {
+            return DesktopOrder.named(word).map { AppRef(bundleId: "omarchy.do.\($0.key)", name: $0.name, url: $0.link) }
+        }
+        return places.first { $0.words.contains(word) }.map {
             AppRef(bundleId: "omarchy.menu.\($0.route)", name: $0.name, url: DesktopApps.menuScheme + ":" + $0.route)
         }
     }

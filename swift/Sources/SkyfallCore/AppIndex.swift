@@ -96,7 +96,7 @@ public struct AppIndex: Sendable {
     public private(set) var apps: [AppRef]
     #if os(Linux)
     /// Made from this machine's applications, and not from a test's.
-    private var usesDesktop = false
+    private(set) var usesDesktop = false
     #endif
     /// What macOS calls an app in the languages of `Language.all`, by bundle id.
     private var localNames: [String: [String]] = [:]

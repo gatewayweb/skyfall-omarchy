@@ -7,12 +7,14 @@
 #define _GNU_SOURCE
 #include "linux_desktop.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -23,7 +25,22 @@ static void *wait_for(void *pid) {
     return NULL;
 }
 
+// A program that inherits a socket keeps it open when Skyfall has ended: the
+// panel in the bar would go on waiting for an answer from nobody.
+static void keep_files_private(void) {
+    DIR *open_files = opendir("/proc/self/fd");
+    if (!open_files) return;
+    for (struct dirent *entry; (entry = readdir(open_files));) {
+        int file = atoi(entry->d_name);
+        if (file <= 2) continue;
+        int flags = fcntl(file, F_GETFD);
+        if (flags >= 0 && !(flags & FD_CLOEXEC)) fcntl(file, F_SETFD, flags | FD_CLOEXEC);
+    }
+    closedir(open_files);
+}
+
 int sf_launch(const char *program, char *const arguments[]) {
+    keep_files_private();
     posix_spawnattr_t attributes;
     posix_spawn_file_actions_t files;
     sigset_t all, none;

@@ -80,6 +80,8 @@ struct ControlState: Codable, Equatable, Sendable {
     var action: String?
     var doubt: String?
     var app: String?
+    /// A yes or a no answers the question.
+    var yesNo = false
     /// The app can be allowed for good: it has a lasting name.
     var canAlways = false
     var undo: String?
@@ -111,7 +113,7 @@ struct ControlState: Codable, Equatable, Sendable {
         } else if snapshot.confirming {
             let details = snapshot.confirmDetails
             app = snapshot.permission?.name ?? details?.app
-            action = details.map { $0.target.isEmpty ? $0.action : "\($0.action) “\($0.target)”" }
+            action = details.map { $0.target.isEmpty ? $0.action : "\($0.action) \($0.target)" }
             doubt = details?.doubt
             if let permission = snapshot.permission {
                 phase = .permission
@@ -188,6 +190,8 @@ final class ControlServer: @unchecked Sendable {
     private var listener: Int32?
     private var watchers: Set<Int32> = []
     private var state = ControlState()
+    /// News and answers come from different threads; a line stays whole.
+    private let writing = NSLock()
 
     init(
         url: URL = ControlSocket.url(), isPanel: @escaping @Sendable (pid_t) -> Bool = ControlSocket.drawsTheBar,
@@ -240,7 +244,7 @@ final class ControlServer: @unchecked Sendable {
             return (ControlSocket.line(new), watchers)
         }
         guard let line else { return }
-        for watcher in receivers where !UnixSocket.write(watcher, line) {
+        for watcher in receivers where !write(watcher, line) {
             lock.withLock { _ = watchers.remove(watcher) }
         }
     }
@@ -275,7 +279,7 @@ final class ControlServer: @unchecked Sendable {
                 watchers.insert(descriptor)
                 return state
             }
-            return ControlSocket.line(now).map { UnixSocket.write(descriptor, $0) } ?? false
+            return ControlSocket.line(now).map { write(descriptor, $0) } ?? false
         }
         if call.needsPanel, !isPanel(pid) {
             return answer("Only the panel in Omarchy's bar can do that.", on: descriptor)
@@ -291,7 +295,11 @@ final class ControlServer: @unchecked Sendable {
     }
 
     private func answer(_ problem: String?, on descriptor: Int32) -> Bool {
-        ControlSocket.line(Reply(error: problem)).map { UnixSocket.write(descriptor, $0) } ?? false
+        ControlSocket.line(Reply(error: problem)).map { write(descriptor, $0) } ?? false
+    }
+
+    private func write(_ descriptor: Int32, _ line: Data) -> Bool {
+        writing.withLock { UnixSocket.write(descriptor, line) }
     }
 }
 #endif

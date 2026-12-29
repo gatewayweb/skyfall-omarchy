@@ -166,6 +166,9 @@ public enum DesktopApps {
         if link.hasPrefix(menuScheme + ":") {
             return HostCommand.start(["omarchy-menu", "summon", String(link.dropFirst(menuScheme.count + 1))])
         }
+        if link.hasPrefix(DesktopOrder.scheme + ":") {
+            return DesktopOrder.run(String(link.dropFirst(DesktopOrder.scheme.count + 1)))
+        }
         return HostCommand.start(["xdg-open", link])
     }
 }

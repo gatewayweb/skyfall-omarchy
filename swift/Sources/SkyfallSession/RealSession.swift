@@ -2061,6 +2061,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         return answerQuestion(yes: !negative)
     }
 
+    /// The question is about one control: a yes or a no answers it.
+    var awaitsYesOrNo: Bool {
+        withLock { pendingAsk != nil && request == nil && pendingProposal != nil && pendingChoice == nil }
+    }
+
     /// "Yes" accepts what the pending ask proposed, "no" drops it, spoken or
     /// clicked. Either way the user hears back.
     @discardableResult
@@ -3340,9 +3345,18 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
 
     /// Why this step must not run: its app is one Skyfall never acts in.
     private func blockedReason(_ action: PlannedAction, expectedName: String, expectedPid: Int32) -> String? {
-        guard let app = permissionApp(for: action, expectedName: expectedName, expectedPid: expectedPid),
-            liveSettings.isBlocked(bundleId: app.bundleId, name: app.name)
-        else { return nil }
+        guard let app = permissionApp(for: action, expectedName: expectedName, expectedPid: expectedPid) else { return nil }
+        #if os(Linux)
+        if case .type(_, let field) = action,
+            field.map({ SkyfallCore.isSecret($0) }) ?? SkyfallCore.focusedFieldIsSecure(pid: pid_t(expectedPid)) {
+            return "Type passwords yourself."
+        }
+        // Opening one is fine; what is in it is for the person alone.
+        if !app.opens, keepsSecrets(name: app.name, bundleId: app.bundleId) {
+            return "I never click or type where passwords are kept. \(app.name) is yours to use."
+        }
+        #endif
+        guard liveSettings.isBlocked(bundleId: app.bundleId, name: app.name) else { return nil }
         return Self.blockedMessage(app.name)
     }
 
@@ -3354,6 +3368,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         if active.withLock({ $0.allowedApps.contains(app.key) }) { return true }
         if app.bundleId != nil, active.agent?.memory.allows(app.key) == true { return true }
         if active.agent?.asksForEachApp == true { return false }
+        #if os(Linux)
+        // The desktop's own orders are no app to act in: a workspace, the
+        // volume, a panel of the bar. An agent still needs an answer.
+        if active.agent == nil, app.opens, LinuxApps.isDesktop(app.bundleId) { return true }
+        #endif
         if actingPolicy.actsEverywhere { return true }
         return app.bundleId.map { liveSettings.allowedApps[$0] != nil } ?? false
     }
@@ -3658,7 +3677,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 active, generation: generation, probe: probe,
                 notificationsBefore: beforeCount, postedAt: postedAt,
                 betweenKeys: isCharacterKey(action) && isCharacterKey(nextAction),
-                scrolled: isScroll(action), pagePid: pagePid
+                scrolled: isScroll(action) || isDesktopOrder(action), pagePid: pagePid
             )
             switch settle {
             case .interrupted(let ackMs):
@@ -3727,6 +3746,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         }
     }
 
+    private func isDesktopOrder(_ action: PlannedAction) -> Bool {
+        guard case .open(let app) = action else { return false }
+        return LinuxApps.isDesktop(app.bundleId)
+    }
+
     /// Whether the step can lead a browser to another page.
     private func canOpenPage(_ action: PlannedAction) -> Bool {
         switch action {
@@ -3764,6 +3788,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         if betweenKeys { silentMs = min(120, silentMs) }
         #if os(Linux)
             // Browsers do not report that they scroll; the trees are compared.
+            // The volume and the panels of the bar never report anything.
             if scrolled { silentMs = min(300, silentMs) }
         #endif
         let silentDeadline = postedAt + silentMs
@@ -4201,7 +4226,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             } else {
                 opened = await openApplication(app)
             }
-            if opened.ok {
+            if opened.ok, !isDesktopOrder(action) {
                 active.withLock {
                     $0.expectedAppName = app.name
                     if let pid = opened.pid, pid > 0 { $0.expectedPid = pid }

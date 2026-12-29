@@ -82,8 +82,20 @@ public final class Desk: @unchecked Sendable {
         show()
     }
 
+    private var shown: ControlState?
+
     private func show() {
-        control?.show(lock.withLock { ControlState(snapshot, agents: agents, model: modelName) })
+        let yesNo = driver.awaitsYesOrNo
+        let state = lock.withLock {
+            var state = ControlState(snapshot, agents: agents, model: modelName)
+            state.yesNo = state.phase == .question && yesNo
+            // The session clears its status line once a request has ended. Why
+            // it ended stays with it until there is another one.
+            if state.text == nil, let shown, shown.id == state.id, shown.phase == state.phase { state.text = shown.text }
+            shown = state
+            return state
+        }
+        control?.show(state)
     }
 
     // MARK: What was asked
