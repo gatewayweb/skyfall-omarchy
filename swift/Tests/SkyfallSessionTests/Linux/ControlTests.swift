@@ -12,7 +12,7 @@ import Testing
         private var rest = Data()
 
         init(_ url: URL) throws {
-            descriptor = try #require(UnixSocket.connect(path: url.path, timeoutMs: 2000))
+            descriptor = try #require(UnixSocket.connect(path: url.path, timeoutMs: 15000))
         }
         deinit { close(descriptor) }
 

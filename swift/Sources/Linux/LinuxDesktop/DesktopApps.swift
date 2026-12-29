@@ -272,8 +272,11 @@ public enum Capture {
     /// One window without what lies over it: nil when grim is too old for it.
     public static func window(_ window: DesktopWindow, scale: Double, format: Format = .jpeg) -> Data? {
         guard let identifier = window.identifier else { return nil }
+        // When a frame of a window cannot be had, as of one that is closing,
+        // grim 1.5 trips over its own error message. A limit of 1 is how the
+        // kernel is told to make no crash report of that.
         return HostCommand.data(
-            ["grim", "-T", identifier, "-s", String(format: "%.4f", scale)] + format.arguments + ["-"], timeoutMs: 4000
+            ["prlimit", "--core=1", "grim", "-T", identifier, "-s", String(format: "%.4f", scale)] + format.arguments + ["-"], timeoutMs: 4000
         )
     }
 

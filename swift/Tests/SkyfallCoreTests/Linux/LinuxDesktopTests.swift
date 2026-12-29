@@ -174,4 +174,59 @@ import Testing
         #expect(PointingStyle.gemma.point(answer) == nil)
     }
 }
+
+/// Outside the suite, whose own test is named the same.
+private func wish(_ said: String) -> Setting? { setting(said) }
+
+/// The sentences the published models get wrong, read by rule.
+@Suite struct PlainWordsTests {
+    @Test("Set, change and switch a named thing to a value", arguments: [
+        ("set the language to French", "language", "French"), ("Change my phone number to 555 0134", "phone number", "555 0134"),
+        ("set the quantity field to 3.", "quantity", "3"),
+    ])
+    func setting(said: String, name: String, value: String) {
+        #expect(wish(said) == Setting(name: name, value: value))
+    }
+
+    @Test("A list is opened and its value clicked; a field gets the value in place of what it holds")
+    func steps() throws {
+        let list = Element(id: "A", role: "AXPopUpButton", label: "Language", x: 0, y: 0, width: 10, height: 10, enabled: true)
+        let option = Element(id: "B", role: "AXMenuItem", label: "French", x: 0, y: 10, width: 10, height: 10, enabled: true)
+        let field = Element(id: "C", role: "AXTextField", label: "Quantity", x: 0, y: 20, width: 10, height: 10, enabled: true)
+        func step(_ said: String, _ elements: [Element], _ done: [String]) throws -> String {
+            let wanted = try #require(wish(said))
+            return settingStep(wanted, in: elements, done: done).map { "\($0)" } ?? "none"
+        }
+        #expect(try step("set the language to French", [list, field], []).contains("Language"))
+        #expect(try step("set the language to French", [list, option, field], ["click Language"]).contains("French"))
+        #expect(try step("set the language to Klingon", [list, option], ["click Language"]) == "none")
+        #expect(try step("set the quantity to 3", [list, field], []).hasPrefix("click"))
+        #expect(try step("set the quantity to 3", [list, field], ["click Quantity"]).hasPrefix("press"))
+        #expect(try step("set the quantity to 3", [list, field], ["click Quantity", "press \u{2318}A"]).hasPrefix("type"))
+        #expect(isSet(try #require(wish("set the quantity to 3")), done: [#"type "3" into Quantity"#]))
+    }
+
+    @Test("Text and the key after it are two things")
+    func typeAndPress() {
+        #expect(parseRequest("type 12*12 and press enter") == .compound([.type(text: "12*12"), .press(KeyCombo(machine: "enter")!)]))
+        #expect(parseRequest("type how to press enter twice") == .single(.type(text: "how to press enter twice")))
+    }
+
+    @Test("To the end of a page, and only a step otherwise")
+    func scrolling() {
+        #expect(parseRequest("scroll to the bottom") == .single(.scroll(.down, amount: 60)))
+        #expect(parseRequest("scroll all the way up") == .single(.scroll(.up, amount: 60)))
+        #expect(parseRequest("scroll to the top of the page") == .single(.scroll(.up, amount: 60)))
+        #expect(parseRequest("scroll down") == .single(.scroll(.down, amount: 1)))
+    }
+
+    @Test("What is pressed comes before what is only read")
+    func controls() {
+        let heading = Element(id: "A", role: "AXHeading", label: "Shop", x: 0, y: 0, width: 10, height: 10, enabled: true)
+        let link = Element(id: "B", role: "AXLink", label: "Shop", x: 0, y: 20, width: 10, height: 10, enabled: true)
+        #expect(namedControls("click on shop", phrase: "on shop", in: [heading, link]) == [1])
+        #expect(namedControls("click on shop", phrase: "on shop", in: [link, link]).count == 2)
+        #expect(sortedBy("sort the list by price") == "price")
+    }
+}
 #endif

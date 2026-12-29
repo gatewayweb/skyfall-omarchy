@@ -127,6 +127,18 @@ func isBorneOut(_ element: Element, task: String, model: any Model) throws -> Bo
     return try model.verify(label: element.label, role: element.role, task: task).pYes >= 0.5
 }
 
+/// Which end "to the bottom" and "all the way up" mean.
+func scrolledToEnd(_ rest: String) -> Direction? {
+    let said = words(rest).filter { !["the", "all", "way", "very", "of", "this", "page", "window", "list", "to", "right", "back"].contains($0) }
+    switch said {
+    case ["bottom"], ["end"], ["down", "bottom"], ["down", "end"]: return .down
+    case ["top"], ["start"], ["beginning"], ["up", "top"], ["up", "start"], ["up", "beginning"]: return .up
+    case ["down"] where rest.contains("way"): return .down
+    case ["up"] where rest.contains("way"): return .up
+    default: return nil
+    }
+}
+
 /// "Type 12*12 and press enter" is two things. nil for a text that only
 /// mentions a key.
 func typeThenPress(_ request: String) -> (text: String, key: KeyCombo)? {

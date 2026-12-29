@@ -341,6 +341,10 @@ private func parseCommand(_ lowered: String, original: String) -> Command? {
         } else if remainder == "more" || remainder == "again" {
             remainder = ""
         }
+        #if os(Linux)
+        // "Scroll all the way down to the bottom of the page".
+        if let end = scrolledToEnd(rest) { return .scroll(end, amount: 60) }
+        #endif
         if remainder.isEmpty {
             return .scroll(direction ?? .down, amount: amount)
         }
