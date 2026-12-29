@@ -79,6 +79,13 @@ int sf_keyboard_type(const uint32_t *text, int length, volatile int32_t *stop);
 /// Press one key by its xkb name with modifiers held: 1 Shift, 4 Control, 8 Alt, 64 Super.
 int sf_keyboard_press(const char *symbol, uint32_t modifiers);
 
+/* -- Programs ----------------------------------------------------------- */
+
+/// Start a program that goes on without Skyfall. 0, or a negative errno.
+int sf_launch(const char *program, char *const arguments[]);
+/// Returns when the session, systemd or Ctrl+C asks this program to end.
+int sf_wait_for_end(void);
+
 /* -- Sockets ------------------------------------------------------------ */
 
 /* The process at the other end of a Unix socket, as the kernel knows it.

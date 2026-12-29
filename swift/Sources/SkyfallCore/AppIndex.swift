@@ -392,6 +392,7 @@ public struct AppIndex: Sendable {
         if usesDesktop, let id = LinuxApps.chosen(for: query), let app = apps.first(where: { $0.bundleId == id }) {
             return .found(app)
         }
+        if usesDesktop, let place = LinuxApps.place(for: query) { return .found(place) }
         #endif
         if let alias = AppIndex.aliases[query], !alias.isEmpty, alias != query {
             // Aliases resolve through the normal exact-match path.

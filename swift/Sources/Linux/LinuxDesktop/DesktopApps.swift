@@ -1,3 +1,4 @@
+import CLinuxDesktop
 import Foundation
 
 #if canImport(Glibc)
@@ -138,6 +139,19 @@ public enum DesktopApps {
         return id.isEmpty ? nil : id
     }
 
+    /// The id of the application that `command` starts: "nvim", "zeditor".
+    public static func id(command: String) -> String? {
+        let command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !command.isEmpty else { return nil }
+        let apps = installed()
+        return (apps.first { $0.id == command } ?? apps.first {
+            $0.exec.split(separator: " ").first?.split(separator: "/").last.map(String.init) == command
+        })?.id
+    }
+
+    /// "omarchy-menu:setup" is a page of Omarchy's menu.
+    public static let menuScheme = "omarchy-menu"
+
     /// Start an application by its id, the way the launcher does: in a scope
     /// of its own, so that it does not end with Skyfall.
     @discardableResult
@@ -148,7 +162,12 @@ public enum DesktopApps {
     }
 
     @discardableResult
-    public static func open(_ link: String) -> Bool { HostCommand.start(["xdg-open", link]) }
+    public static func open(_ link: String) -> Bool {
+        if link.hasPrefix(menuScheme + ":") {
+            return HostCommand.start(["omarchy-menu", "summon", String(link.dropFirst(menuScheme.count + 1))])
+        }
+        return HostCommand.start(["xdg-open", link])
+    }
 }
 
 /// Other programs. Arguments are passed as they are: no shell reads them.
@@ -202,10 +221,14 @@ public enum HostCommand {
     /// Start it and go on; false when it is not installed.
     @discardableResult
     public static func start(_ arguments: [String]) -> Bool {
-        guard let process = process(arguments) else { return false }
-        process.standardOutput = FileHandle.nullDevice
-        return (try? process.run()) != nil
+        guard let program = arguments.first.flatMap(path) else { return false }
+        let strings = arguments.map { strdup($0) } + [nil]
+        defer { strings.forEach { free($0) } }
+        return sf_launch(program, strings) == 0
     }
+
+    /// Returns when this program is asked to end.
+    public static func waitForEnd() { _ = sf_wait_for_end() }
 }
 
 /// Pictures of the screen, through grim.

@@ -118,7 +118,25 @@ enum LinuxApps {
         (["terminal", "console", "shell"], ["xdg-terminal-exec", "--print-id"]),
         (["safari", "browser", "web browser", "default browser"], []),
         (["calendar"], ["xdg-mime", "query", "default", "text/calendar"]),
+        (["text editor", "editor", "code editor"], ["omarchy-default-editor"]),
+        (["image viewer", "photo viewer"], ["xdg-mime", "query", "default", "image/png"]),
+        (["video player", "media player"], ["xdg-mime", "query", "default", "video/mp4"]),
+        (["pdf viewer", "pdf reader", "document viewer"], ["xdg-mime", "query", "default", "application/pdf"]),
     ]
+
+    /// What Omarchy keeps in its menu, where a Mac has an application for it.
+    private static let places: [(words: Set<String>, name: String, route: String)] = [
+        (["settings", "system settings", "system preferences", "preferences", "omarchy settings", "setup"], "Settings", "setup"),
+        (["omarchy menu", "main menu"], "Omarchy menu", "root"),
+        (["theme", "themes", "theme picker"], "Themes", "appearance.theme"),
+        (["wallpaper", "wallpapers", "background", "backgrounds"], "Backgrounds", "appearance.background"),
+    ]
+
+    static func place(for word: String) -> AppRef? {
+        places.first { $0.words.contains(word) }.map {
+            AppRef(bundleId: "omarchy.menu.\($0.route)", name: $0.name, url: DesktopApps.menuScheme + ":" + $0.route)
+        }
+    }
 
     private final class Answers: @unchecked Sendable {
         let lock = NSLock()
@@ -136,7 +154,8 @@ enum LinuxApps {
         if kinds[kind].ask.isEmpty {
             id = DesktopApps.defaultBrowser()
         } else {
-            id = HostCommand.run(kinds[kind].ask, timeoutMs: 1500).flatMap(DesktopApps.id(in:))
+            let answer = HostCommand.run(kinds[kind].ask, timeoutMs: 1500)
+            id = answer.flatMap(DesktopApps.id(in:)) ?? answer.flatMap(DesktopApps.id(command:))
         }
         answers.known[kind] = (id, Date())
         return id

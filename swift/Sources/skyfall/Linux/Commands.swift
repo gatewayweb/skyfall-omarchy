@@ -26,15 +26,12 @@ struct Serve: AsyncParsableCommand {
         let desk = try Desk(quit: { end.yield() })
         try await desk.start()
         // Ending with the session must not look like a crash.
-        let signals = [SIGTERM, SIGINT].map { number in
-            signal(number, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: number)
-            source.setEventHandler { end.yield() }
-            source.resume()
-            return source
+        Thread.detachNewThread {
+            HostCommand.waitForEnd()
+            end.yield()
         }
         for await _ in ends { break }
-        withExtendedLifetime(signals) { desk.stop() }
+        desk.stop()
         // The last answer is still on its way.
         try? await Task.sleep(for: .milliseconds(50))
         Foundation.exit(0)
