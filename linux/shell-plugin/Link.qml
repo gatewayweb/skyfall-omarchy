@@ -34,6 +34,13 @@ Item {
     }
   }
 
+  // News for the service that nobody waits for.
+  function tell(act, value) {
+    if (!socket.connected) return
+    socket.write(JSON.stringify({ act: act, value: value }) + "\n")
+    socket.flush()
+  }
+
   // The service starts with the session; this is for when it was ended.
   function start() {
     if (socket.connected || starting) return

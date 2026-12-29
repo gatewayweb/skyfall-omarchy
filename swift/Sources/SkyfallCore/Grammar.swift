@@ -1,4 +1,7 @@
 import Foundation
+#if os(Linux)
+import LinuxDesktop
+#endif
 
 // ---------------------------------------------------------------------------
 // Grammar: the instant-layer request parser
@@ -213,7 +216,7 @@ private func splitCompound(_ text: String, lowered: String, separator: String) -
 /// type or highlight keeps every word, and "press !" keeps its key.
 private func parseSingle(_ lowered: String, original: String) -> Command? {
     #if os(Linux)
-    if AppIndex.shared.usesDesktop, let order = LinuxApps.orderName(in: withoutPoliteEnding(lowered)) {
+    if AppIndex.shared.usesDesktop, Hyprland.isRunning, let order = LinuxApps.orderName(in: withoutPoliteEnding(lowered)) {
         return .open(names: [order])
     }
     #endif

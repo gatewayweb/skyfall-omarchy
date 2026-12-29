@@ -127,7 +127,7 @@ struct ModelsUse: ParsableCommand {
         var choice = try ModelChoice.current()
         choice.planner = planner
         choice.pointer = pointer == planner ? nil : pointer
-        if let idle { choice.idleSeconds = idle > 0 ? idle : nil }
+        if let idle { choice.idleSeconds = max(0, idle) }
         let used = [try choice.plannerOption(), try choice.pointerOption()].compactMap { $0 }
         try choice.save()
         for option in used where !option.isInstalled(in: modelRoot()) {

@@ -3347,9 +3347,9 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     private func blockedReason(_ action: PlannedAction, expectedName: String, expectedPid: Int32) -> String? {
         guard let app = permissionApp(for: action, expectedName: expectedName, expectedPid: expectedPid) else { return nil }
         #if os(Linux)
-        if case .type(_, let field) = action,
-            field.map({ SkyfallCore.isSecret($0) }) ?? SkyfallCore.focusedFieldIsSecure(pid: pid_t(expectedPid)) {
-            return "Type passwords yourself."
+        if case .type(_, let field) = action {
+            let focused = focusedFieldProvider.map { $0() } ?? SkyfallCore.focusedField(pid: pid_t(expectedPid))
+            if field.map({ SkyfallCore.isSecret($0) }) ?? (focused?.secure == true) { return "Type passwords yourself." }
         }
         // Opening one is fine; what is in it is for the person alone.
         if !app.opens, keepsSecrets(name: app.name, bundleId: app.bundleId) {

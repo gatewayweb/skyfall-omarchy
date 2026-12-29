@@ -1,0 +1,10 @@
+#!/bin/bash
+# Builds the program for this machine: build/skyfall. It holds the Swift
+# runtime, so it runs where no Swift is installed.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+"$root/bin/swift-container" build -c release --static-swift-stdlib --product skyfall "$@"
+made=$(find "$root/build/swift" -path '*Release-linux-*/skyfall' -type f -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
+[[ -n $made ]] || { echo "The build left no program." >&2; exit 1; }
+install -m 755 "$made" "$root/build/skyfall"
+echo "$root/build/skyfall"

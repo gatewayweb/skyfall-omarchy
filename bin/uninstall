@@ -1,0 +1,24 @@
+#!/bin/bash
+# Takes back what bin/install did. The models stay, they are gigabytes to
+# download again: --models removes them too.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+source "$root/linux/places.sh"
+
+systemctl --user disable --now --quiet skyfall.service 2>/dev/null || true
+rm -f "$service"
+systemctl --user daemon-reload
+if [[ -d $plugin ]]; then
+  omarchy plugin disable "$plugin_id" >/dev/null 2>&1 || true
+  rm -r "$plugin"
+fi
+if grep -qF -- "$mark" "$bindings" 2>/dev/null; then
+  sed -i "/^${mark//\//\\/}\$/,/^$mark_end\$/d" "$bindings"
+  hyprctl reload >/dev/null
+fi
+for flags in "${browser_flags[@]}"; do
+  [[ ! -f $flags ]] || sed -i "/^$browser_flag\$/d" "$flags"
+done
+rm -f "$program" "$data/keymap.json" "$HOME/.config/skyfall.plist"
+if [[ ${1:-} == --models ]]; then rm -rf "$data/models" "$HOME/.config/skyfall"; fi
+echo "Skyfall is gone.$([[ -d $data/models ]] && echo " Its models are still in $data/models.")"

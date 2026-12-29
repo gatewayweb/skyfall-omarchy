@@ -21,4 +21,4 @@ cp "$resolved" "$kept"
 trap 'cp "$kept" "$resolved"; rm -f "$kept"' EXIT
 
 podman run --rm --init -v "$root:$root" -w "$root/swift" "$image" \
-  swift "$command" --scratch-path "$root/build/swift" "$@"
+  swift "$command" --scratch-path "${SKYFALL_SCRATCH:-$root/build/swift}" "$@"

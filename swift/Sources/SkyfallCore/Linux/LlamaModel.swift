@@ -34,10 +34,10 @@ public final class LlamaModel: Model {
 
     public init(choice: ModelChoice, root: URL) throws {
         planner = try LlamaServer(
-            option: choice.plannerOption(), root: root, slots: 4, idleSeconds: choice.idleSeconds
+            option: choice.plannerOption(), root: root, slots: 4, idleSeconds: choice.idleSeconds ?? ModelChoice.usualIdleSeconds
         )
         pointer = try choice.pointerOption().map {
-            try LlamaServer(option: $0, root: root, slots: 1, idleSeconds: choice.idleSeconds)
+            try LlamaServer(option: $0, root: root, slots: 1, idleSeconds: choice.idleSeconds ?? ModelChoice.usualIdleSeconds)
         }
     }
 

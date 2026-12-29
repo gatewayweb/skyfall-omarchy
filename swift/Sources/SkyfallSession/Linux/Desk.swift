@@ -134,7 +134,7 @@ public final class Desk: @unchecked Sendable {
         case .agents: return setAgents(call.value ?? "")
         case .reload: await driver.reloadModel().value
         case .quit: quit()
-        case .watch: break
+        case .watch, .card: break
         }
         return nil
     }

@@ -1,0 +1,17 @@
+[Unit]
+Description=Skyfall does on the desktop what you ask
+Documentation=https://github.com/gatewayweb/skyfall-omarchy
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/skyfall serve
+Restart=on-failure
+RestartSec=3
+# The programs it opened are the person's, and stay when it ends. It stops its
+# model servers itself.
+KillMode=process
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

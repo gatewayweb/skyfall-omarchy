@@ -250,9 +250,37 @@ public enum Capture {
         }
     }
 
+    /// Skyfall's own card in the bar. Hyprland does not list it among the
+    /// surfaces, so the panel says when it is on the screen.
+    private static let cardLock = NSLock()
+    nonisolated(unsafe) private static var cards: Set<Int32> = []
+
+    public static func noteCard(open: Bool, from connection: Int32) {
+        cardLock.withLock { _ = open ? cards.insert(connection).inserted : cards.remove(connection) != nil }
+    }
+
+    /// Skyfall must not read its own words, or click behind its own panel.
+    static func waitUntilUncovered(timeoutMs: Int = 500) {
+        for _ in 0..<(timeoutMs / 20) {
+            let covered = cardLock.withLock { !cards.isEmpty }
+                || Hyprland.layers().contains { $0.namespace == "omarchy-keyboard-panel" }
+            guard covered else { return }
+            usleep(20_000)
+        }
+    }
+
+    /// One window without what lies over it: nil when grim is too old for it.
+    public static func window(_ window: DesktopWindow, scale: Double, format: Format = .jpeg) -> Data? {
+        guard let identifier = window.identifier else { return nil }
+        return HostCommand.data(
+            ["grim", "-T", identifier, "-s", String(format: "%.4f", scale)] + format.arguments + ["-"], timeoutMs: 4000
+        )
+    }
+
     /// A part of the layout; `scale` is pixels for each logical one. The
     /// pointer is left out.
     public static func image(_ area: CGRect, scale: Double, format: Format = .jpeg) -> Data? {
+        waitUntilUncovered()
         let whole = area.integral
         let region = "\(Int(whole.minX)),\(Int(whole.minY)) \(max(1, Int(whole.width)))x\(max(1, Int(whole.height)))"
         return HostCommand.data(

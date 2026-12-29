@@ -24,6 +24,8 @@ public struct DesktopWindow: Sendable, Equatable {
     public var focusOrder: Int
     public var floating: Bool
     public var hidden: Bool
+    /// The name that other programs know the window by, such as grim.
+    public var identifier: String? = nil
 }
 
 public struct DesktopOutput: Sendable, Equatable {
@@ -95,7 +97,7 @@ public enum Hyprland {
             frame: CGRect(x: number(at[0]), y: number(at[1]), width: number(size[0]), height: number(size[1])),
             workspace: Int(number((entry["workspace"] as? [String: Any])?["id"])),
             focusOrder: Int(number(entry["focusHistoryID"])), floating: entry["floating"] as? Bool ?? false,
-            hidden: entry["hidden"] as? Bool ?? false
+            hidden: entry["hidden"] as? Bool ?? false, identifier: entry["stableId"] as? String
         )
     }
 

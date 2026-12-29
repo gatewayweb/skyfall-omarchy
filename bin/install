@@ -1,0 +1,99 @@
+#!/bin/bash
+# Installs Skyfall for this user, on Omarchy: the program, its service and the
+# panel in the bar.
+#
+#   bin/install [--hotkeys] [--browsers] [--model ID]
+#
+# --hotkeys   Super+Ctrl+Y opens the panel, Super+Ctrl+Alt+Y stops Skyfall
+#             (~/.config/hypr/bindings.lua)
+# --browsers  lets Chrome, Chromium and Brave show their pages to Skyfall
+#             (~/.config/*-flags.conf); they have to be started again
+# --model ID  downloads a model and chooses it: `skyfall models` lists them
+#
+# bin/uninstall takes all of it back.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+source "$root/linux/places.sh"
+
+hotkeys=0 browsers=0 model=
+while (($#)); do
+  case $1 in
+  --hotkeys) hotkeys=1 ;;
+  --browsers) browsers=1 ;;
+  --model) model=${2:?which model?}; shift ;;
+  *) sed -n '2,/^set/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 1 ;;
+  esac
+  shift
+done
+
+command -v omarchy-shell >/dev/null || { echo "This is made for Omarchy." >&2; exit 1; }
+[[ -x $root/build/skyfall ]] || { echo "Run bin/build first." >&2; exit 1; }
+missing=()
+for need in llama-server:llama-cpp grim:grim tesseract:tesseract; do
+  command -v "${need%%:*}" >/dev/null || missing+=("${need##*:}")
+done
+# Without this llama.cpp only uses the processor.
+[[ -e /usr/lib/libggml-vulkan.so ]] || pacman -Qq ggml-vulkan &>/dev/null || missing+=(ggml-vulkan)
+if ((${#missing[@]})); then
+  echo "Skyfall needs a few packages first:  omarchy pkg add ${missing[*]} tesseract-data-eng" >&2
+  exit 1
+fi
+
+install -Dm755 "$root/build/skyfall" "$program.new"
+mv "$program.new" "$program"
+install -Dm644 "$root/linux/keymap.json" "$data/keymap.json"
+install -Dm644 "$root/linux/skyfall.service" "$service"
+
+fresh=1
+[[ -d $plugin ]] && fresh=0
+mkdir -p "$plugin"
+cp -r "$root/linux/shell-plugin/." "$plugin/"
+
+systemctl --user daemon-reload
+systemctl --user enable --quiet skyfall.service
+[[ -z $model ]] || { "$program" models get "$model"; "$program" models use "$model"; }
+systemctl --user restart skyfall.service
+
+if ((fresh)); then
+  sleep 1 # the shell finds the new plugin
+  omarchy-shell -q shell rescanPlugins
+  # Last in the row: Super+Ctrl+1 to 9 count the panels from the left.
+  omarchy bar put "$plugin_id" --section right >/dev/null
+  last=$(jq -r --arg id "$plugin_id" '[.bar.layout.right[].id | select(. != $id)] | last // empty' "$HOME/.config/omarchy/shell.json")
+  [[ -z $last ]] || omarchy bar move "$plugin_id" --after "$last" >/dev/null
+else
+  # The shell keeps the parts of a plugin in memory until it starts again.
+  omarchy restart shell >/dev/null 2>&1 || true
+fi
+
+if ((hotkeys)) && ! grep -qF -- "$mark" "$bindings" 2>/dev/null; then
+  cp "$bindings" "$bindings.bak.$(date +%s)"
+  cat >>"$bindings" <<LUA
+
+$mark
+o.bind("SUPER + CTRL + Y", "Skyfall", { panel = "$plugin_id" })
+o.bind("SUPER + CTRL + ALT + Y", "Stop Skyfall", os.getenv("HOME") .. "/.local/bin/skyfall stop")
+$mark_end
+LUA
+  hyprctl reload >/dev/null
+  errors=$(hyprctl configerrors)
+  [[ -z ${errors//[[:space:]]/} || $errors == *"no errors"* ]] || echo "Hyprland reports: $errors" >&2
+fi
+
+if ((browsers)); then
+  for flags in "${browser_flags[@]}"; do
+    [[ -f $flags ]] || continue
+    grep -q -- '^--force-renderer-accessibility' "$flags" && continue
+    cp "$flags" "$flags.bak.$(date +%s)"
+    # A file without a last line break would glue the flag to the one before.
+    [[ -z $(tail -c1 "$flags") ]] || echo >>"$flags"
+    echo "$browser_flag" >>"$flags"
+    echo "Pages can be read in: $(basename "$flags" -flags.conf), once it is started again"
+  done
+fi
+
+echo "Skyfall is installed. Click its icon in the bar, or run: skyfall ask \"open the downloads folder\""
+"$program" models | grep -q '^\S.*\* plans' && ! "$program" models | grep -q 'not downloaded' ||
+  echo "It still needs a model:  skyfall models get gemma-4-e2b"
+((hotkeys)) || grep -qF -- "$mark" "$bindings" 2>/dev/null || echo "For Super+Ctrl+Y:  bin/install --hotkeys"
+((browsers)) || echo "For web pages in Chrome, Chromium and Brave:  bin/install --browsers"

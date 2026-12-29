@@ -90,11 +90,13 @@ public func captureJPEG(
     return (path, directory)
 }
 
-/// The front window of `pid` as a JPEG up to `maxWidth` pixels wide. On a
-/// tiling desktop nothing lies over it but a floating window.
+/// The front window of `pid` as a JPEG up to `maxWidth` pixels wide, without
+/// the notifications and panels that lie over it.
 public func windowPicture(pid: pid_t, maxWidth: Double = 1400) async -> Data? {
     guard let frame = frontWindowFrame(pid: pid), isUsableWindowFrame(frame) else { return nil }
-    return Capture.image(frame, scale: min(largestDisplayScale(), maxWidth / frame.width), format: .jpeg)
+    let scale = min(largestDisplayScale(), maxWidth / frame.width)
+    let window = Hyprland.visibleWindows().first { $0.pid == pid && $0.frame.integral == frame.integral }
+    return window.flatMap { Capture.window($0, scale: scale) } ?? Capture.image(frame, scale: scale, format: .jpeg)
 }
 
 // MARK: - Text on the screen

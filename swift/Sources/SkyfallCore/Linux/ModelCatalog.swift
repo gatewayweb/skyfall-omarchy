@@ -139,6 +139,9 @@ public struct ModelChoice: Codable, Equatable, Sendable {
     public var own: [ModelOption]?
     /// Seconds without a request after which the memory is given back.
     public var idleSeconds: Int?
+    /// A model takes gigabytes that other programs may want, and is back in
+    /// a few seconds. The panel wakes it when it opens.
+    static let usualIdleSeconds = 900
 
     public static let standard = ModelChoice(planner: "gemma-4-e2b", pointer: nil)
 

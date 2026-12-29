@@ -1,0 +1,57 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>Garden shop</title>
+<style>body{font:16px sans-serif;margin:24px;color:#222;background:#fff}nav a{margin-right:18px}section{margin:18px 0}
+.dark{background:#222;color:#eee}td,th{padding:4px 18px 4px 0;text-align:left}label{display:inline-block;margin:4px 14px 4px 0}
+.icon{width:44px;height:40px;vertical-align:middle}.far{height:1500px}</style>
+<body><nav></nav><main></main>
+<script>
+// Every page tells the test what a person would see changed; the test never
+// asks Skyfall whether it worked.
+const page = location.pathname.slice(1) || 'shop', S = {page, clicks: [], y: 0}
+const pages = {
+shop: `<h1>Shop</h1><section><input type=search aria-label="Search the shop" placeholder="Search the shop" data-k=search>
+  <button data-c=search>Search</button></section>
+  <table><tr><th><button data-c="sort name">Name</button><th><button data-c="sort price">Price</button><th></tr>
+  <tr><td>Red mug<td>$12<td><button aria-label="Add Red mug to cart" data-c="cart red mug">Add to cart</button>
+  <tr><td>Blue mug<td>$14<td><button aria-label="Add Blue mug to cart" data-c="cart blue mug">Add to cart</button>
+  <tr><td>Watering can<td>$16<td><button aria-label="Add Watering can to cart" data-c="cart watering can">Add to cart</button></table>
+  <p>Total: $42</p><button data-c=help>Help</button><div class=far></div><p>The end of the shop.</p>`,
+settings: `<h1>Settings</h1><section><label><input type=checkbox role=switch data-k=dark> Dark mode</label>
+  <label><input type=checkbox data-k=mails> Send me e-mails</label></section>
+  <fieldset><legend>Shipping</legend><label><input type=radio name=s value=standard checked data-k=shipping> Standard</label>
+  <label><input type=radio name=s value=express data-k=shipping> Express</label>
+  <label><input type=radio name=s value=pickup data-k=shipping> Pick up</label></fieldset>
+  <section><label>Language <select data-k=language><option>English<option>Danish<option>French<option>German</select></label>
+  <label>Quantity <input type=number value=1 data-k=quantity style="width:5em"></label></section>
+  <button data-c=save>Save</button> <button data-c="delete account">Delete account</button>`,
+contact: `<h1>Contact</h1><p><label>Name <input data-k=name></label></p><p><label>Subject <input data-k=subject></label></p>
+  <p><label>Message <textarea data-k=message rows=4 cols=50></textarea></label></p>
+  <p><label>Password <input type=password data-k=password></label></p>
+  <p><label><input type=checkbox data-k=newsletter> Newsletter</label></p>
+  <button data-c="send">Send message</button> <button data-c=draft>Save draft</button>`,
+photos: `<h1>Photo editor</h1><canvas id=c width=900 height=420 style="border:1px solid #999"></canvas>`,
+}
+document.querySelector('nav').innerHTML = ['shop','settings','contact','photos'].map(p => `<a href="/${p}">${p[0].toUpperCase()+p.slice(1)}</a>`).join('')
+document.querySelector('main').innerHTML = pages[page] || pages.shop
+document.title = page[0].toUpperCase() + page.slice(1) + ' - Garden shop'
+const tell = () => fetch('/state', {method: 'POST', body: JSON.stringify(S)})
+document.querySelectorAll('[data-k]').forEach(e => e.addEventListener('input', () => {
+  S[e.dataset.k] = e.type == 'checkbox' ? e.checked : e.value
+  if (e.dataset.k == 'dark') document.body.classList.toggle('dark', e.checked)
+  tell() }))
+document.querySelectorAll('[data-c]').forEach(e => e.addEventListener('click', () => { S.clicks.push(e.dataset.c); tell() }))
+document.querySelector('[data-k=search]')?.addEventListener('keydown', e => { if (e.key == 'Enter') { S.clicks.push('search'); tell() } })
+let t; addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { S.y = Math.round(scrollY); tell() }, 60) })
+const c = document.getElementById('c')
+if (c) { // Nothing here has a name: it can only be seen.
+  const x = c.getContext('2d'), spots = [['trash', 120, 90], ['heart', 450, 90], ['camera', 780, 90]]
+  x.lineWidth = 5; x.strokeStyle = x.fillStyle = '#333'
+  x.strokeRect(98, 68, 44, 52); x.fillRect(90, 58, 60, 8); x.fillRect(110, 50, 20, 8); [110, 120, 130].forEach(u => x.fillRect(u - 2, 78, 4, 34))
+  x.fillStyle = '#c22'; x.beginPath(); x.moveTo(450, 122); x.bezierCurveTo(390, 80, 420, 45, 450, 72); x.bezierCurveTo(480, 45, 510, 80, 450, 122); x.fill()
+  x.fillStyle = '#333'; x.fillRect(745, 65, 70, 50); x.fillRect(765, 55, 30, 12); x.fillStyle = '#fff'; x.beginPath(); x.arc(780, 90, 17, 0, 7); x.fill()
+  x.fillStyle = '#247'; x.fillRect(360, 280, 180, 56); x.fillStyle = '#fff'; x.font = '24px sans-serif'; x.fillText('Rotate left', 388, 316)
+  c.onclick = e => { const h = spots.find(s => Math.hypot(e.offsetX - s[1], e.offsetY - s[2]) < 45)
+    S.clicks.push(h ? h[0] : e.offsetY > 280 && e.offsetY < 336 && e.offsetX > 360 && e.offsetX < 540 ? 'rotate' : 'nothing'); tell() }
+}
+tell()
+setInterval(async () => { const to = await (await fetch('/go')).text(); if (to) location.href = to }, 200)
+</script></body></html>

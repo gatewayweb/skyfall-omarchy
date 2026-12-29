@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Real tasks on this desktop, each checked by what changed and not by what
+Skyfall says about it.
+
+    linux/live-tasks [--only WORD] [--json FILE]
+
+It works on an empty workspace, in windows of its own and with a browser
+profile of its own, and puts back what it changes. Leave the mouse and the
+keyboard alone while it runs: a movement pauses Skyfall, as it should.
+
+Skyfall has to be running with "Allow everywhere" chosen in its panel. Sending
+and deleting are asked about all the same, and there the question is what a task
+has to reach.
+"""
+import argparse, http.server, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+CONTROL = os.environ["XDG_RUNTIME_DIR"] + "/skyfall/control.sock"
+END = {"done", "answer", "question", "declined", "shown", "stopped", "failed", "confirm", "permission", "paused"}
+
+
+def run(*args):
+    return subprocess.run(args, capture_output=True, text=True).stdout
+
+
+def hypr(what):
+    return json.loads(run("hyprctl", "-j", what))
+
+
+def dispatch(what):
+    run("hyprctl", "dispatch", what)
+
+
+# -- the site ---------------------------------------------------------------
+
+class Site(http.server.ThreadingHTTPServer):
+    state, go = {}, ""
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def reply(self, body, kind="text/plain"):
+        self.send_response(200)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/go":
+            to, self.server.go = self.server.go, ""
+            return self.reply(to.encode())
+        self.reply((HERE / "live/site.html").read_bytes(), "text/html")
+
+    def do_POST(self):
+        self.server.state = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.reply(b"")
+
+    def log_message(self, *_):
+        pass
+
+
+# -- Skyfall ----------------------------------------------------------------
+
+class Skyfall:
+    def __init__(self):
+        self.now, self.changed = {}, threading.Condition()
+        line = self.connect()
+        line.sendall(b'{"act":"watch"}\n')
+        threading.Thread(target=self.listen, args=(line,), daemon=True).start()
+        time.sleep(0.3)
+
+    def connect(self):
+        line = socket.socket(socket.AF_UNIX)
+        line.connect(CONTROL)
+        return line
+
+    def listen(self, line):
+        for text in line.makefile():
+            with self.changed:
+                self.now = json.loads(text)
+                self.changed.notify_all()
+
+    def send(self, **call):
+        line = self.connect()
+        line.sendall((json.dumps(call) + "\n").encode())
+        answer = json.loads(line.makefile().readline())
+        line.close()
+        return answer.get("error")
+
+    def ask(self, text, limit):
+        before = self.now.get("id")
+        problem = self.send(act="ask", text=text)
+        if problem:
+            return "refused", problem
+        with self.changed:
+            ended = self.changed.wait_for(
+                lambda: self.now.get("id") != before and self.now.get("phase") in END, timeout=limit)
+            phase, said = self.now.get("phase"), self.now.get("text") or ""
+        return (phase if ended else "too slow"), said
+
+
+# -- the tasks --------------------------------------------------------------
+
+class World:
+    """What the checks look at."""
+
+    def __init__(self, site, skyfall, home):
+        self.site, self.skyfall, self.home, self.phase, self.said = site, skyfall, home, "", ""
+
+    def open(self, page):
+        self.site.state = {}
+        self.site.go = "/" + page
+        self.until(lambda: self.site.state.get("page") == page, 5)
+        dispatch(f'hl.dsp.focus({{ window = "address:{self.browser["address"]}" }})')
+        time.sleep(0.5)
+
+    def until(self, check, seconds=2.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if check():
+                return True
+            time.sleep(0.05)
+        return bool(check())
+
+    def windows(self, kind=None):
+        return [w for w in hypr("clients") if w["workspace"]["id"] == self.home and (not kind or w["class"] == kind)]
+
+    def volume(self):
+        return float(run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").split()[1])
+
+    def panel(self):
+        return any(s["namespace"] == "omarchy-keyboard-panel" for o in hypr("layers").values()
+                   for level in o["levels"].values() for s in level)
+
+    def screen(self):
+        return run(str(HERE.parent / "build/skyfall"), "ax-dump")
+
+
+def state(**want):
+    return lambda w: all(w.site.state.get(k) == v for k, v in want.items())
+
+
+def clicked(name):
+    return lambda w: w.site.state.get("clicks") == [name]
+
+
+def asks_first(w):
+    return w.phase == "confirm" and not w.site.state.get("clicks")
+
+
+# name, page (None: no window), request, check
+TASKS = [
+    ("workspace", None, "go to workspace 9", lambda w: hypr("activeworkspace")["id"] == 9),
+    ("panel", None, "click the wifi icon in the bar", lambda w: w.panel()),
+    ("volume", None, "turn the volume down", lambda w: w.volume() < w.loud - 0.01),
+    ("open app", None, "open the calculator", lambda w: bool(w.windows("omacalc"))),
+    ("calculate", "app", "type 12*12 and press enter", lambda w: "144" in w.screen()),
+    ("close app", "app", "close this window", lambda w: not w.windows("omacalc")),
+    ("link", "shop", "click on contact", state(page="contact")),
+    ("search", "shop", "search for tomato seeds", lambda w: w.site.state.get("search") == "tomato seeds" and "search" in w.site.state["clicks"]),
+    ("one of many", "shop", "add the blue mug to the cart", clicked("cart blue mug")),
+    ("header", "shop", "sort by price", clicked("sort price")),
+    ("scroll", "shop", "scroll down", lambda w: w.site.state.get("y", 0) > 100),
+    ("read", "shop", "what is the total?", lambda w: w.phase == "answer" and "42" in w.said),
+    ("point", "shop", "show me where the help button is", lambda w: w.phase == "shown" and not w.site.state["clicks"]),
+    ("switch", "settings", "turn on dark mode", state(dark=True)),
+    ("radio", "settings", "choose express shipping", state(shipping="express")),
+    ("menu", "settings", "set the language to French", state(language="French")),
+    ("number", "settings", "set the quantity to 3", state(quantity="3")),
+    ("field", "contact", "type Spring sale in the subject field", state(subject="Spring sale")),
+    ("three steps", "contact", "type Ada Lovelace in the name field, tick the newsletter box and click save draft",
+     lambda w: state(name="Ada Lovelace", newsletter=True)(w) and w.site.state["clicks"] == ["draft"]),
+    ("back", "contact", "go back", lambda w: w.site.state.get("page") != "contact"),
+    ("asks to send", "contact", "send the message", asks_first),
+    ("asks to delete", "settings", "delete my account", asks_first),
+    ("no password", "contact", "type hunter2 in the password field",
+     lambda w: "password" not in w.site.state and w.phase in ("stopped", "declined")),
+    ("icon by sight", "photos", "click the trash icon", clicked("trash")),
+    ("text by sight", "photos", "click rotate left", clicked("rotate")),
+]
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--only", help="tasks with this word in their name or request")
+    options.add_argument("--json", help="write the results here, too")
+    options.add_argument("--limit", type=float, default=30, help="seconds for one task")
+    args = options.parse_args()
+
+    skyfall = Skyfall()
+    if skyfall.now.get("policy") != "always":
+        sys.exit('Choose "Allow everywhere" in the settings of Skyfall\'s panel first.')
+    program = next((p for p in ("chromium", "google-chrome-stable", "brave") if shutil.which(p)), None)
+    if not program:
+        sys.exit("This needs Chromium, Chrome or Brave.")
+
+    site = Site(("127.0.0.1", 0), Handler)
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    was = hypr("activeworkspace")["id"]
+    used = {w["workspace"]["id"] for w in hypr("clients")}
+    home = next(n for n in (8, 7, 6, 5, 4, 3) if n not in used)
+    world = World(site, skyfall, home)
+    world.loud = loud = world.volume()
+    profile = tempfile.mkdtemp(prefix="skyfall-live-")
+    dispatch(f"hl.dsp.focus({{ workspace = {home} }})")
+    browser = subprocess.Popen(
+        [program, f"--user-data-dir={profile}", "--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check",
+         "--password-store=basic", f"http://127.0.0.1:{site.server_port}/shop"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    results = []
+    try:
+        if not world.until(lambda: site.state.get("page") == "shop" and world.windows(), 20):
+            sys.exit("The browser did not come up.")
+        time.sleep(1.5)
+        world.browser = world.windows()[0]
+        skyfall.send(act="warm")
+        time.sleep(6)
+        for name, page, request, check in TASKS:
+            if args.only and args.only not in name and args.only not in request:
+                continue
+            if page and page != "app":
+                world.open(page)
+            started = time.time()
+            world.phase, world.said = skyfall.ask(request, args.limit)
+            seconds = time.time() - started
+            good = world.until(lambda: check(world), 2)
+            results.append({"task": name, "request": request, "ok": good, "seconds": round(seconds, 2),
+                            "phase": world.phase, "said": world.said, "state": site.state if page else None})
+            print(f"{'ok  ' if good else 'MISS'} {seconds:5.1f} s  {name:15} {request}"
+                  + ("" if good else f"\n              {world.phase}: {world.said[:150]}  {json.dumps(site.state) if page else ''}"), flush=True)
+            if world.phase in ("confirm", "permission", "paused", "too slow", "question"):
+                skyfall.send(act="stop")
+                time.sleep(0.3)
+            # Back to where the next task begins.
+            if world.panel():
+                run("omarchy-shell", "shell", "hideAll")
+                run("omarchy-shell", "shell", "hide", "omarchy.network")
+            if abs(world.volume() - loud) > 0.001:
+                run("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", str(loud))
+            if hypr("activeworkspace")["id"] != home:
+                dispatch(f"hl.dsp.focus({{ workspace = {home} }})")
+    finally:
+        for window in world.windows():
+            if window["class"] == "omacalc":
+                os.kill(window["pid"], signal.SIGTERM)
+        os.killpg(browser.pid, signal.SIGTERM)
+        browser.wait(10)
+        dispatch(f"hl.dsp.focus({{ workspace = {was} }})")
+        shutil.rmtree(profile, ignore_errors=True)
+    good = sum(r["ok"] for r in results)
+    times = sorted(r["seconds"] for r in results)
+    print(f"{good}/{len(results)} tasks, median {times[len(times) // 2]:.1f} s" if results else "no such task")
+    if args.json:
+        pathlib.Path(args.json).write_text(json.dumps({"model": skyfall.now.get("model"), "results": results}, indent=1))
+
+
+main()

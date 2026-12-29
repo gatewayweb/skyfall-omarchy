@@ -132,6 +132,8 @@ Panel {
     triggerMode: "hover"
     contentWidth: card.fittedContentWidth(Style.space(340))
     contentHeight: card.fittedContentHeight(news.implicitHeight, Style.space(420))
+    // Skyfall waits with a picture of the screen until the card is gone.
+    onVisibleChanged: link.tell("card", visible ? "open" : "closed")
 
     News {
       id: news

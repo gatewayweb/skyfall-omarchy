@@ -30,6 +30,9 @@ struct ControlCall: Codable, Equatable, Sendable {
         /// Settings: `value` is the new one.
         case policy, agents
         case reload, quit, watch
+        /// The panel's card came up ("open") or is gone: it must not be in a
+        /// picture that Skyfall takes.
+        case card
     }
 
     var act: Deed
@@ -42,7 +45,7 @@ struct ControlCall: Codable, Equatable, Sendable {
     /// Only the panel may do these.
     var needsPanel: Bool {
         switch act {
-        case .confirm: true
+        case .confirm, .card: true
         case .allow: value != "show"
         case .policy: value != ActingPolicy.showOnly.rawValue
         case .agents: value != "off"
@@ -254,6 +257,7 @@ final class ControlServer: @unchecked Sendable {
     private func serve(_ descriptor: Int32) {
         defer {
             lock.withLock { _ = watchers.remove(descriptor) }
+            Capture.noteCard(open: false, from: descriptor)
             close(descriptor)
         }
         guard let peer = ControlSocket.peer(descriptor), peer.uid == getuid() else { return }
@@ -283,6 +287,10 @@ final class ControlServer: @unchecked Sendable {
         }
         if call.needsPanel, !isPanel(pid) {
             return answer("Only the panel in Omarchy's bar can do that.", on: descriptor)
+        }
+        if call.act == .card {
+            Capture.noteCard(open: call.value == "open", from: descriptor)
+            return true
         }
         let done = DispatchSemaphore(value: 0)
         nonisolated(unsafe) var problem: String?

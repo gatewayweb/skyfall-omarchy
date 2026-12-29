@@ -6,12 +6,14 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 log=$root/build/test
 mkdir -p "$log"
+# A folder of its own: what is linked statically for a release does not mix.
+export SKYFALL_SCRATCH=$root/build/swift-test
 "$root/bin/swift-container" build --build-tests >"$log/build.log" 2>&1 || { grep -a "error:" "$log/build.log" | sort -u; exit 1; }
 "$root/linux/test-apps" "$root/build/test-apps"
 
 podman run --rm --init -i -v "$root:$root" -w "$root/swift" -e CI=1 \
   -e XDG_DATA_HOME="$root/build/test-apps" -e XDG_DATA_DIRS=/nowhere \
-  skyfall-build bash -s "$root/build/swift/out/Products/Debug-linux-x86_64" "$log" "${1:-}" <<'RUN'
+  skyfall-build bash -s "$SKYFALL_SCRATCH/out/Products/Debug-linux-x86_64" "$log" "${1:-}" <<'RUN'
 products=$1 log=$2 filter=$3 failed=0
 declare -A running
 for part in Core Session TaskBench Voice; do

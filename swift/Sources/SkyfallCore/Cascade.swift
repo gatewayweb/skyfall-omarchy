@@ -932,7 +932,14 @@ func writtenTarget(
     var line = Language.clickTarget(task).flatMap { lineSaying($0, in: read, area: area) }
         ?? lineSaying(phrase, in: read, area: area)
     let exact = line != nil
-    if line == nil {
+    #if os(Linux)
+    // Without Skyfall's own trained model a picked line is a guess, and an icon
+    // or a picture has no text: those are for the eyes.
+    let picks = !namesVisibleTarget(task)
+    #else
+    let picks = true
+    #endif
+    if line == nil, picks {
         line = try pickedLine(task, in: read, area: area, model: model, threshold: threshold)
     }
     guard let line else { return nil }
