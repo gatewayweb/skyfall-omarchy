@@ -153,5 +153,25 @@ import Testing
     func timer() {
         #expect(!uncoveredWords(goal: "set a timer for ten minutes", done: ["opened Clock"], appName: "Clock").isEmpty)
     }
+
+    @Test("Where a model points is read in the form each family answers in", arguments: [
+        (PointingStyle.gemma, #"```json [ {"box_2d": [403, 183, 622, 313], "label": "store 7"} ] ```"#, 512, 248),
+        (.gemma, "[812, 40]", 812, 40),
+        (.holo, #"{"x": 40, "y": 812}"#, 812, 40),
+        (.qwen, #"{"coordinate": [40, 812]}"#, 812, 40),
+        (.qwen, "(40, 812)", 812, 40),
+    ])
+    func points(style: PointingStyle, answer: String, y: Int64, x: Int64) throws {
+        let point = try #require(style.point(answer))
+        #expect(point == (y, x))
+    }
+
+    @Test("Prose and points outside the picture are no answer", arguments: [
+        "The store is on the left.", #"{"coordinate": [40, 1812]}"#, "",
+    ])
+    func noPoint(answer: String) {
+        #expect(PointingStyle.qwen.point(answer) == nil)
+        #expect(PointingStyle.gemma.point(answer) == nil)
+    }
 }
 #endif

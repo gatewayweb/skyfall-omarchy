@@ -11,7 +11,7 @@ import Foundation
 
 /// How a family of models wants to be asked where something is, and answers.
 public enum PointingStyle: String, Codable, Sendable {
-    /// "Point to the …", answered with [y, x].
+    /// A box as Google's models draw it, y before x.
     case gemma
     /// A JSON object with x and y.
     case holo

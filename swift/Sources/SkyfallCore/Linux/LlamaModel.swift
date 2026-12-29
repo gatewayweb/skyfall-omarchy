@@ -312,7 +312,7 @@ public final class LlamaModel: Model {
         guard server.option.eyes != nil else { throw SkyfallError("\(server.option.name) cannot see") }
         let style = server.option.pointing
         let raw = try converse(
-            server, text: style.question(target), image: image, maxTokens: 64, slot: pointer == nil ? .other : nil
+            server, text: style.question(target), image: image, maxTokens: 96, slot: pointer == nil ? .other : nil
         ).text
         guard let point = style.point(raw) else { throw SkyfallError("unparseable ground output: \(raw.prefix(200))") }
         return GroundPoint(y: point.y, x: point.x, raw: raw)
@@ -324,7 +324,12 @@ extension PointingStyle {
     func question(_ target: String) -> String {
         switch self {
         case .gemma:
-            return "Point to the \(target)."
+            // Upstream's own model answers "Point to the …"; the published one
+            // was taught to draw boxes, and answers that with prose.
+            return """
+                Find the UI element for "\(target)" in this screenshot. \
+                Answer only with JSON: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "..."}]
+                """
         case .holo:
             return """
                 Localize an element on the GUI image according to the provided target and output a click position.
@@ -352,9 +357,11 @@ extension PointingStyle {
             }
             if let x = value("x"), let y = value("y") { return onGrid(y: y, x: x) }
         }
-        guard let start = raw.firstIndex(where: \.isNumber) else { return nil }
+        // The key of a box has a number of its own.
+        let answer = raw.range(of: "\"box_2d\"").map { raw[$0.upperBound...] } ?? raw[...]
+        guard let start = answer.firstIndex(where: \.isNumber) else { return nil }
         // From the first list of numbers: "[[812, 40]]", "(40, 812)", "40, 812".
-        let numbers = raw[start...].prefix { $0.isNumber || " ,.".contains($0) }.split { $0 == "," || $0 == " " }
+        let numbers = answer[start...].prefix { $0.isNumber || " ,.".contains($0) }.split { $0 == "," || $0 == " " }
             .compactMap { Double($0).map { Int64($0) } }
         switch numbers.count {
         case 2, 3: return self == .gemma ? onGrid(y: numbers[0], x: numbers[1]) : onGrid(y: numbers[1], x: numbers[0])

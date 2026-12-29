@@ -33,9 +33,12 @@ for part in Core Session TaskBench Voice; do
 done
 for job in "${!running[@]}"; do
   name=${running[$job]}
-  if wait "$job"; then result=ok; else result=FAILED failed=1; fi
+  if wait "$job"; then result=ok; else result=FAILED; fi
   sed -i 's/\x1b\[[0-9;]*m//g' "$log/$name.log"
+  # Nothing in this part has the name asked for.
+  [[ -n $filter ]] && ! grep -aqE "Test run with|error:" "$log/$name.log" && continue
   summary=$(grep -aE "Test run with|Executed [0-9]+ test" "$log/$name.log" | tail -1 | sed 's/^[^A-Za-z]*//')
+  [[ $result == ok ]] || failed=1
   echo "$result  $name: $summary"
   [[ $result == FAILED ]] && grep -aE "✘ Test .*(recorded an issue)|error: .* : |Fatal error|crash" "$log/$name.log" | cut -c1-260 | sort -u
 done
