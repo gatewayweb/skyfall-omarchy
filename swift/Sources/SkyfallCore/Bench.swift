@@ -842,10 +842,18 @@ public func machine() -> String {
         guard process.terminationStatus == 0 else { return "" }
         return (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
+    #if os(Linux)
+    func field(_ path: String, _ name: String, _ mark: Character) -> String {
+        let line = (try? String(contentsOfFile: path, encoding: .utf8))?.split(separator: "\n").first { $0.hasPrefix(name) }
+        return line?.split(separator: mark, maxSplits: 1).last?.trimmingCharacters(in: CharacterSet(charactersIn: " \"")) ?? ""
+    }
+    return "\(field("/proc/cpuinfo", "model name", ":")), \(field("/etc/os-release", "PRETTY_NAME", "="))"
+    #else
     let chip = run("sysctl", ["-n", "machdep.cpu.brand_string"])
     let version = run("sw_vers", ["-productVersion"])
     let swift = run("swift", ["--version"]).split(separator: "\n").first.map(String.init) ?? ""
     return "\(chip), macOS \(version), \(swift)"
+    #endif
 }
 
 public func today() -> String {

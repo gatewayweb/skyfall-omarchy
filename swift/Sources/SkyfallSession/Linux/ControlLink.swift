@@ -85,6 +85,8 @@ struct ControlState: Codable, Equatable, Sendable {
     var app: String?
     /// A yes or a no answers the question.
     var yesNo = false
+    /// The place was found by eye, and the pointer was put on it.
+    var isPointedAt = false
     /// The app can be allowed for good: it has a lasting name.
     var canAlways = false
     var undo: String?
@@ -94,7 +96,21 @@ struct ControlState: Codable, Equatable, Sendable {
 
     init() {}
 
+    /// "⌘W" as it is called here, where Skyfall presses Ctrl for Command.
+    static func keysAsHere(_ text: String) -> String {
+        guard text.contains(where: "\u{2318}\u{21E7}\u{2325}\u{2303}".contains) else { return text }
+        return [("\u{21E7}\u{2318}", "Ctrl+Shift+"), ("\u{2325}\u{2318}", "Ctrl+Alt+"), ("\u{2318}", "Ctrl+"), ("\u{2303}", "Ctrl+"), ("\u{2325}", "Alt+"), ("\u{21E7}", "Shift+")]
+            .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
     init(_ snapshot: SessionSnapshot, agents: AgentSettings, model: String) {
+        self.init(asIs: snapshot, agents: agents, model: model)
+        text = text.map(Self.keysAsHere)
+        action = action.map(Self.keysAsHere)
+        steps = steps.map { Line(title: Self.keysAsHere($0.title), detail: $0.detail, state: $0.state) }
+    }
+
+    private init(asIs snapshot: SessionSnapshot, agents: AgentSettings, model: String) {
         policy = snapshot.policy.rawValue
         self.agents = agents.isOn ? agents.access.rawValue : "off"
         self.model = model
@@ -118,6 +134,7 @@ struct ControlState: Codable, Equatable, Sendable {
             app = snapshot.permission?.name ?? details?.app
             action = details.map { $0.target.isEmpty ? $0.action : "\($0.action) \($0.target)" }
             doubt = details?.doubt
+            isPointedAt = snapshot.proposedAction?.stage == .vision && snapshot.proposedAction?.point != nil
             if let permission = snapshot.permission {
                 phase = .permission
                 text = permission.question

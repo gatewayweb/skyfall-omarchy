@@ -1218,6 +1218,12 @@ func elementFallback(
         )
         return nil
     }
+    #if os(Linux)
+    if try !isBorneOut(element, task: args.task, model: model) {
+        noteAppend(&note, "element fallback: \(element.label) is not what was asked for")
+        return nil
+    }
+    #endif
     let askQuestion = try safetyQuestion(
         index: index, element: element, model: model, modelElements: modelElements,
         args: args, note: &note, timings: &timings
@@ -1851,7 +1857,10 @@ private func decideStages(
             // click wins.
             var keyboard: Decision?
             var click: Decision?
-            if let decision = try keymapFallback(
+            // "Click the trash icon" asks for no key, however well "close the
+            // tab" seems to fit.
+            let isClick = activeModel.needsSecondLook && Language.clickTarget(args.task) != nil
+            if !isClick, let decision = try keymapFallback(
                 activeModel, args: args, keymap: keymap, frontApp: frontApp,
                 note: &note, timings: &timings
             ) {
@@ -2054,8 +2063,11 @@ func routeTurn(
             result.actions = [.clickPoint(x: clickX, y: clickY, target: picked ?? phrase)]
             if let dir = source.captureDir { try? FileManager.default.removeItem(at: dir) }
             var found = finish(result, totalStarted: totalStarted, frontApp: frontApp)
-            // Nor is a thing sure to be there that nothing else speaks of.
-            if picked != nil || (timings.groundMs != nil && !namesVisibleTarget(args.task)) { found.needsConfirmation = true }
+            if picked != nil { found.needsConfirmation = true }
+            // Nor is a thing sure to be there that nothing else speaks of, and
+            // a model not made for it finds one in eight.
+            let isGuess = !namesVisibleTarget(args.task) || (model.needsSecondLook && !model.pointsWell)
+            if isGuess, !["text: ", PICKED_TEXT].contains(where: point.raw.hasPrefix) { found.needsConfirmation = true }
             return found
         }
         var missed = ask("Which element did you mean?")

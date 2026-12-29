@@ -53,6 +53,13 @@ import Testing
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
+    @Test("Keys are called what they are called here")
+    func keys() {
+        #expect(ControlState.keysAsHere("Press \u{2318}W") == "Press Ctrl+W")
+        #expect(ControlState.keysAsHere("press \u{21E7}\u{2318}T") == "press Ctrl+Shift+T")
+        #expect(ControlState.keysAsHere("Save draft") == "Save draft")
+    }
+
     @Test("What only the panel may say", arguments: [
         #"{"act":"confirm"}"#, #"{"act":"allow","value":"once"}"#, #"{"act":"allow","value":"always"}"#,
         #"{"act":"policy","value":"always"}"#, #"{"act":"policy","value":"neverAsk"}"#, #"{"act":"agents","value":"act"}"#,

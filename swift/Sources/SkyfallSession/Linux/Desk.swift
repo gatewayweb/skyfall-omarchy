@@ -66,11 +66,15 @@ public final class Desk: @unchecked Sendable {
             snapshot.apply(event)
             // The Mac draws a pointer of its own at a place it only shows.
             // Here the person's own goes there; nothing is pressed.
-            guard case .responseDone(.completed) = event, let action = snapshot.proposedAction, let point = action.point,
-                snapshot.shownOnly || action.kind == .point || action.kind == .highlight,
-                let id = snapshot.request?.id, pointedFor != id
+            // It goes there, too, before a yes to a place found by eye.
+            guard let action = snapshot.proposedAction, let point = action.point, let id = snapshot.request?.id
             else { return nil }
-            pointedFor = id
+            var isOver = false
+            if case .responseDone(.completed) = event { isOver = true }
+            let shows = isOver && (snapshot.shownOnly || action.kind == .point || action.kind == .highlight)
+            let asks = snapshot.confirming && action.stage == .vision
+            guard shows || asks, pointedFor != "\(id) \(shows)" else { return nil }
+            pointedFor = "\(id) \(shows)"
             return point
         }
         if let place {

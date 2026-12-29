@@ -104,7 +104,8 @@ Column {
   PlainText {
     width: parent.width
     visible: text !== ""
-    text: root.phase === "confirm" || root.phase === "permission" ? root.strip(root.news.doubt) : ""
+    text: root.phase !== "confirm" && root.phase !== "permission" ? ""
+      : [root.news.isPointedAt === true ? root.words.t("confirm.pointed") : "", root.strip(root.news.doubt)].filter(Boolean).join("\n")
     color: root.dim
   }
 
