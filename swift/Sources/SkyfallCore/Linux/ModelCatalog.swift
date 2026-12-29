@@ -56,7 +56,8 @@ public struct ModelOption: Codable, Equatable, Sendable {
     /// nobody measured gets upstream's, with which it asks about nearly all.
     public var asksFrom: Double?
 
-    public var files: [ModelFile] { [weights, eyes].compactMap { $0 } }
+    /// Everything that has to be in place, including a tuned adapter.
+    public var files: [ModelFile] { [weights, eyes, adapter].compactMap { $0 } }
     public var bytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
     public func isInstalled(in root: URL) -> Bool {
         files.allSatisfy { file in

@@ -76,6 +76,7 @@ Panel {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   Link { id: link }
+  Dictation { id: dictation }
 
   Connections {
     target: link
@@ -168,14 +169,71 @@ Panel {
 
       function first() { return status.safeButton && status.safeButton.visible ? status.safeButton : field }
 
+      // A dictation through Omarchy's dictation types into this field. When
+      // one that changed the field ends while the panel is open, the request
+      // is sent without pressing Enter; the typing has to settle first.
+      property string beforeDictation: ""
+      property bool heardDictation: false
+      property bool dictationPending: false
+
+      function dictationChanged() {
+        var phase = dictation.phase
+        if (!root.opened || !field.visible) {
+          heardDictation = false
+          dictationPending = false
+          settle.stop()
+          return
+        }
+        if (phase === "recording" || phase === "streaming") {
+          if (!heardDictation) {
+            beforeDictation = field.text
+            heardDictation = true
+          }
+          dictationPending = false
+          settle.stop()
+        } else if ((phase === "idle" || phase === "") && heardDictation) {
+          heardDictation = false
+          dictationPending = true
+          settle.restart()
+        }
+      }
+
+      Connections {
+        target: dictation
+        function onPhaseChanged() { content.dictationChanged() }
+      }
+
+      Timer {
+        id: settle
+        interval: 400
+        onTriggered: {
+          if (!content.dictationPending) return
+          content.dictationPending = false
+          if (!root.opened || !field.visible || link.busy) return
+          var text = String(field.text).trim()
+          if (text === "" || text === content.beforeDictation.trim()) return
+          root.ask(text, false)
+        }
+      }
+
       Keys.onEscapePressed: root.close()
 
       Connections {
         target: root
         function onOpenedChanged() {
-          if (!root.opened) return
+          if (!root.opened) {
+            content.heardDictation = false
+            content.dictationPending = false
+            settle.stop()
+            return
+          }
           field.text = ""
           root.recall = -1
+          // A recording that began before the panel opened still counts.
+          if (dictation.listening) {
+            content.beforeDictation = ""
+            content.heardDictation = true
+          }
           Qt.callLater(function() { content.first().forceActiveFocus() })
         }
       }
@@ -196,6 +254,8 @@ Panel {
           visible: !link.busy
           placeholderText: root.phase === "question" ? strings.t("answer") : strings.t("ask")
           maximumLength: 4000
+          // wtype types one key at a time, after voxtype is idle again.
+          onTextChanged: if (settle.running) settle.restart()
           Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
               root.ask(field.text, !!(event.modifiers & Qt.ShiftModifier))
@@ -231,26 +291,45 @@ Panel {
 
         Item {
           width: parent.width
-          height: Math.max(hint.implicitHeight, gear.implicitHeight)
+          height: Math.max(hint.implicitHeight, actions.implicitHeight)
 
           PlainText {
             id: hint
             anchors.left: parent.left
-            anchors.right: gear.left
+            anchors.right: actions.left
             anchors.rightMargin: Style.space(8)
             anchors.verticalCenter: parent.verticalCenter
-            text: strings.t("hint")
+            text: dictation.available ? strings.t("hint.voice") : strings.t("hint")
             color: status.dim
             font.pixelSize: Style.font.caption
           }
-          PanelActionButton {
-            id: gear
+          Row {
+            id: actions
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            iconText: "󰒓"
-            tooltipText: strings.t("settings")
-            focusable: true
-            onClicked: root.settingsOpen = !root.settingsOpen
+            spacing: Style.space(6)
+
+            PanelActionButton {
+              id: mic
+              visible: dictation.available && field.visible
+              enabled: !dictation.writing
+              iconText: "󰍬"
+              foreground: dictation.listening ? Commons.Color.accent : Commons.Color.foreground
+              tooltipText: dictation.listening ? strings.t("dictate.listening")
+                : dictation.writing ? strings.t("dictate.writing") : strings.t("dictate")
+              onClicked: {
+                dictation.toggle()
+                // The pointer clicked a button; the words still go in the field.
+                Qt.callLater(function() { field.forceActiveFocus() })
+              }
+            }
+            PanelActionButton {
+              id: gear
+              iconText: "󰒓"
+              tooltipText: strings.t("settings")
+              focusable: true
+              onClicked: root.settingsOpen = !root.settingsOpen
+            }
           }
         }
 

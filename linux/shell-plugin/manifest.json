@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gatewayweb.skyfall",
   "name": "Skyfall",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "author": "gatewayweb",
   "description": "Say what to do and Skyfall does it on the desktop, with a model that runs on this computer",
   "kinds": ["bar-widget"],

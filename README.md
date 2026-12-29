@@ -31,6 +31,21 @@ bin/install --hotkeys --model gemma-4-e2b    # downloads 4.3 GB
 
 `bin/uninstall` takes it all back; with `--models` the downloads go, too.
 
+**Voice.** Skyfall uses Omarchy's dictation, [Voxtype](https://voxtype.io), which recognises speech
+on this machine. Install it first (it asks for your password and downloads a small speech model),
+then add the voice key:
+
+```sh
+omarchy install dictation voxtype
+bin/install --dictation
+```
+
+Hold Right Alt while the panel is open, or hold Super+Ctrl+Shift+Y anywhere to open the panel and
+speak. Let go, and Skyfall runs what was said once the words have landed in the field. The mic button
+in the panel does the same with the mouse. Outside Skyfall, dictation keeps working as Omarchy set it
+up: hold Right Alt or press Alt+Space, and the words are typed where you are typing. Nothing is sent
+to a server.
+
 **Web pages.** Chrome, Chromium and Brave only describe their pages to other programs when they are
 started with `--force-renderer-accessibility`. Without it Skyfall sees the browser's own buttons
 and has to read the page from a picture. `bin/install --browsers` adds the flag to
@@ -42,6 +57,8 @@ so it is not done unasked.
 | | |
 |---|---|
 | Super+Ctrl+Y, or the icon in the bar | opens the panel: type a request, Enter |
+| Super+Ctrl+Shift+Y (hold), with dictation | opens the panel and listens; let go and it runs what was said |
+| Right Alt (hold), or Alt+Space, with dictation | dictates into the panel's field; the panel sends it when the words are in |
 | Shift+Enter | only shows where it is, and presses nothing |
 | Super+Ctrl+Alt+Y, or a right click on the icon | stops at once |
 | moving the mouse or pressing a key | pauses while it clicks and types; the card has a button to go on |
@@ -93,7 +110,8 @@ without a request the memory is given back (`--idle` changes that).
 **Upstream's own model does not run here.** It is a Gemma 4 E2B trained on Skyfall's prompts, and it
 is published only in Apple's format. The models above are the ordinary published ones. They pick
 something even when nothing fits, and are as sure of it, so this fork has a second look at each pick
-that shares no word with the request.
+that shares no word with the request. [docs/fine-tuning.md](docs/fine-tuning.md) sets out how a tuned
+model can be trained for this fork and loaded through llama.cpp.
 
 ## What was measured
 
@@ -115,11 +133,18 @@ right: "look for books by Tolstoy", "order the books by title", and things only 
 the hotkeys, asking and refusing, pause and go on, undo, a coding agent over MCP, a second (virtual)
 monitor at another scale, installing and uninstalling.
 
+**Dictation, tested end to end with synthesized speech through a virtual microphone:** Voxtype on
+the GPU (base.en, about 0.15 s a sentence), words typed into the panel, sent when they settle,
+cancelled dictation left unsent, text typed before speaking kept, and the helper behind
+Super+Ctrl+Shift+Y. The physical microphone and the Super+Ctrl+Shift+Y chord itself were not pressed
+by hand: the key was checked in Hyprland's registered binds, and the helper it runs was tested
+directly.
+
 **Only tested in simulation:** the 974 automatic tests, upstream's and new ones, and the 52 whole
 tasks above.
 
-**Never run:** speech (the code builds, nothing on Linux listens yet), a second physical monitor,
-other distributions, and graphics other than AMD's.
+**Never run:** a real microphone, a second physical monitor, other distributions, and graphics other
+than AMD's.
 
 ## What keeps you in charge
 

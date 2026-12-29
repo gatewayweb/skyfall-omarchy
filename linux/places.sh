@@ -1,5 +1,6 @@
 # Where bin/install puts things, and bin/uninstall finds them.
 program=$HOME/.local/bin/skyfall
+dictate=$HOME/.local/bin/skyfall-dictate
 data=${XDG_DATA_HOME:-$HOME/.local/share}/skyfall
 # What it did, for the person to look up: action-log.jsonl.
 history=${XDG_DATA_HOME:-$HOME/.local/share}/Skyfall

@@ -1,0 +1,23 @@
+#!/bin/bash
+# Ask Skyfall by voice, used by the hold binding Super+Ctrl+Shift+Y:
+#   skyfall-dictate start   opens the panel and starts Omarchy's dictation
+#   skyfall-dictate stop    stops it; the panel sends the request itself
+#
+# Dictation is Voxtype (omarchy install dictation voxtype). What was said is
+# typed into the panel's field, and the panel sends it once the typing ends.
+set -uo pipefail
+case "${1:-}" in
+start)
+  omarchy-shell -q gatewayweb.skyfall open
+  command -v voxtype >/dev/null && voxtype record start
+  ;;
+stop)
+  if command -v voxtype >/dev/null && [[ $(voxtype status 2>/dev/null) != "stopped" ]]; then
+    voxtype record stop
+  fi
+  ;;
+*)
+  echo "Usage: skyfall-dictate <start|stop>" >&2
+  exit 1
+  ;;
+esac

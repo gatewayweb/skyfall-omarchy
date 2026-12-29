@@ -2,10 +2,13 @@
 # Installs Skyfall for this user, on Omarchy: the program, its service and the
 # panel in the bar.
 #
-#   bin/install [--hotkeys] [--browsers] [--model ID]
+#   bin/install [--hotkeys] [--dictation] [--browsers] [--model ID]
 #
 # --hotkeys   Super+Ctrl+Y opens the panel, Super+Ctrl+Alt+Y stops Skyfall
 #             (~/.config/hypr/bindings.lua)
+# --dictation hold Super+Ctrl+Shift+Y to open the panel and speak; needs
+#             Omarchy's dictation (omarchy install dictation voxtype). The
+#             panel also has a mic button while Voxtype runs.
 # --browsers  lets Chrome, Chromium and Brave show their pages to Skyfall
 #             (~/.config/*-flags.conf); they have to be started again
 # --model ID  downloads a model and chooses it: `skyfall models` lists them
@@ -15,10 +18,11 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$root/linux/places.sh"
 
-hotkeys=0 browsers=0 model=
+hotkeys=0 dictation=0 browsers=0 model=
 while (($#)); do
   case $1 in
   --hotkeys) hotkeys=1 ;;
+  --dictation) dictation=1 ;;
   --browsers) browsers=1 ;;
   --model) model=${2:?which model?}; shift ;;
   *) sed -n '2,/^set/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 1 ;;
@@ -38,11 +42,17 @@ if ((${#missing[@]})); then
   echo "Skyfall needs a few packages first:  omarchy pkg add ${missing[*]} tesseract-data-eng" >&2
   exit 1
 fi
+if ((dictation)) && ! command -v voxtype >/dev/null; then
+  echo "Dictation is Omarchy's Voxtype, which is not installed yet:" >&2
+  echo "  omarchy install dictation voxtype" >&2
+  exit 1
+fi
 
 install -Dm755 "$root/build/skyfall" "$program.new"
 mv "$program.new" "$program"
 install -Dm644 "$root/linux/keymap.json" "$data/keymap.json"
 install -Dm644 "$root/linux/skyfall.service" "$service"
+((dictation)) && install -Dm755 "$root/linux/skyfall-dictate" "$dictate"
 
 fresh=1
 [[ -d $plugin ]] && fresh=0
@@ -66,17 +76,35 @@ else
   omarchy restart shell >/dev/null 2>&1 || true
 fi
 
-if ((hotkeys)) && ! grep -qF -- "$mark" "$bindings" 2>/dev/null; then
-  cp "$bindings" "$bindings.bak.$(date +%s)"
-  cat >>"$bindings" <<LUA
-$mark
-o.bind("SUPER + CTRL + Y", "Skyfall", { panel = "$plugin_id" })
-o.bind("SUPER + CTRL + ALT + Y", "Stop Skyfall", os.getenv("HOME") .. "/.local/bin/skyfall stop")
-$mark_end
-LUA
-  hyprctl reload >/dev/null
-  errors=$(hyprctl configerrors)
-  [[ -z ${errors//[[:space:]]/} || $errors == *"no errors"* ]] || echo "Hyprland reports: $errors" >&2
+voice_bind='o.bind_hold("SUPER + CTRL + SHIFT + Y", "Ask Skyfall by voice (hold)", os.getenv("HOME") .. "/.local/bin/skyfall-dictate start", "Stop Skyfall dictation", os.getenv("HOME") .. "/.local/bin/skyfall-dictate stop")'
+bindings_changed=0
+if ((hotkeys || dictation)); then
+  if ! grep -qF -- "$mark" "$bindings" 2>/dev/null; then
+    cp "$bindings" "$bindings.bak.$(date +%s)"
+    {
+      echo "$mark"
+      if ((hotkeys)); then
+        printf 'o.bind("SUPER + CTRL + Y", "Skyfall", { panel = "%s" })\n' "$plugin_id"
+        echo 'o.bind("SUPER + CTRL + ALT + Y", "Stop Skyfall", os.getenv("HOME") .. "/.local/bin/skyfall stop")'
+      fi
+      ((dictation)) && echo "$voice_bind"
+      echo "$mark_end"
+    } >>"$bindings"
+    bindings_changed=1
+  elif ((dictation)) && ! grep -qF -- "skyfall-dictate start" "$bindings" 2>/dev/null; then
+    # The block was written by an earlier install without the voice key.
+    cp "$bindings" "$bindings.bak.$(date +%s)"
+    awk -v end="$mark_end" -v line="$voice_bind" '
+      $0 == end && !done { print line; done = 1 }
+      { print }
+    ' "$bindings" >"$bindings.tmp" && mv "$bindings.tmp" "$bindings"
+    bindings_changed=1
+  fi
+  if ((bindings_changed)); then
+    hyprctl reload >/dev/null
+    errors=$(hyprctl configerrors)
+    [[ -z ${errors//[[:space:]]/} || $errors == *"no errors"* ]] || echo "Hyprland reports: $errors" >&2
+  fi
 fi
 
 if ((browsers)); then
@@ -95,4 +123,6 @@ echo "Skyfall is installed. Click its icon in the bar, or run: skyfall ask \"ope
 "$program" models | grep -q '^\S.*\* plans' && ! "$program" models | grep -q 'not downloaded' ||
   echo "It still needs a model:  skyfall models get gemma-4-e2b"
 ((hotkeys)) || grep -qF -- "$mark" "$bindings" 2>/dev/null || echo "For Super+Ctrl+Y:  bin/install --hotkeys"
+((dictation)) || grep -qF -- "skyfall-dictate start" "$bindings" 2>/dev/null ||
+  echo "To ask by voice (hold Super+Ctrl+Shift+Y):  bin/install --dictation"
 ((browsers)) || echo "For web pages in Chrome, Chromium and Brave:  bin/install --browsers"
