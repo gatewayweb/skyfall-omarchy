@@ -99,8 +99,8 @@ public final class Desk: @unchecked Sendable {
             guard !isBusy else { return "Skyfall is still at work. Stop it first." }
             driver.submitRequest(text, previewOnly: call.show ?? false)
         case .stop:
-            Keyboard.stopTyping()
             driver.globalStop()
+            Keyboard.stopTyping()
         case .resume: driver.resumeLiveRequest()
         case .undo: return driver.undoLastAction() ? nil : "There is nothing to undo."
         case .warm: driver.warmModel()

@@ -233,12 +233,16 @@ public enum Keyboard {
             .filter { $0 == 9 || $0 == 10 || ($0 >= 32 && !(127..<160).contains($0)) }
     }
 
-    /// Any text in any script. False when it did not all go in.
+    /// Any text in any script. Returns what was not typed: nothing, or what
+    /// was left when `stopTyping` was called or the compositor refused.
     @discardableResult
-    public static func type(_ text: String) -> Bool {
+    public static func type(_ text: String) -> String {
         let characters = characters(text)
         interrupt.flag.pointee = 0
-        return sf_keyboard_type(characters, Int32(characters.count), interrupt.flag) == characters.count
+        let typed = sf_keyboard_type(characters, Int32(characters.count), interrupt.flag)
+        var rest = String.UnicodeScalarView()
+        rest.append(contentsOf: characters.dropFirst(max(0, Int(typed))).compactMap(UnicodeScalar.init))
+        return String(rest)
     }
 
     /// Stop typing at once, in the middle of a text.

@@ -44,9 +44,12 @@ public final class CGEventPoster: InputPosting, @unchecked Sendable {
     /// Already let go: no key stays down between two steps, so none can get stuck.
     public func keyUp(_ combo: KeyCombo) {}
 
+    /// What the last text still lacks: the person took over in the middle.
+    private(set) var untyped = ""
+
     public func postText(_ text: String) {
         guard !text.isEmpty else { return }
-        InputWatch.shared.typing { _ = Keyboard.type(text) }
+        InputWatch.shared.typing { untyped = Keyboard.type(text) }
     }
 
     private func move(to point: CGPoint) {
@@ -195,6 +198,7 @@ final class InputWatch: @unchecked Sendable {
     /// The pointer is somewhere Skyfall did not put it.
     private func look() {
         guard lock.withLock({ busy == 0 || isTyping }), let now = Hyprland.cursor() else { return }
+        var from = CGPoint.zero
         let told = lock.withLock { () -> (@Sendable (TapEvent) -> Void)? in
             guard busy == 0 || isTyping else { return nil }
             guard let before = place, isTyping || LiveClock.nowMs() > ownUntilMs else {
@@ -202,12 +206,17 @@ final class InputWatch: @unchecked Sendable {
                 if place == nil { place = now }
                 return nil
             }
-            guard hypot(now.x - before.x, now.y - before.y) >= 2 else { return nil }
+            // A text is not broken off for a hand that only touches the mouse.
+            guard hypot(now.x - before.x, now.y - before.y) >= (isTyping ? 25 : 2) else { return nil }
             place = now
-            if isTyping { Keyboard.stopTyping() }
+            from = before
             return handler
         }
-        told?(TapEvent(type: .mouseMoved, location: now))
+        guard let told else { return }
+        // It counts how far the pointer went, so it is told both ends.
+        told(TapEvent(type: .mouseMoved, location: from))
+        told(TapEvent(type: .mouseMoved, location: now))
+        if lock.withLock({ isTyping }) { Keyboard.stopTyping() }
     }
 
     /// Something was used: a key, a button or the wheel. Which one is not

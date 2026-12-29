@@ -119,13 +119,18 @@ static int send_layout(link_t *l, const uint8_t *keys, char symbols[][32], int c
     return r;
 }
 
+// Applications that ask an input method about every key (Qt with fcitx) mix up
+// what comes faster.
+#ifndef KEY_MS
+#define KEY_MS 3
+#endif
 static void tap(link_t *l, uint32_t key) {
     zwp_virtual_keyboard_v1_key(l->keyboard, event_time(), key, WL_KEYBOARD_KEY_STATE_PRESSED);
     wl_display_flush(l->display);
-    pause_ms(1);
+    pause_ms(KEY_MS);
     zwp_virtual_keyboard_v1_key(l->keyboard, event_time(), key, WL_KEYBOARD_KEY_STATE_RELEASED);
     wl_display_flush(l->display);
-    pause_ms(1);
+    pause_ms(KEY_MS);
 }
 
 int sf_keyboard_type(const uint32_t *text, int length, volatile int32_t *stop) {

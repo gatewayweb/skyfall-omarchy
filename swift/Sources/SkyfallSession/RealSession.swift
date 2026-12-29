@@ -4103,6 +4103,16 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             if inserted { return LivePostResult(ok: true, message: "typed") }
             guard goesOn() else { return .interrupted }
             input.postText(text)
+            #if os(Linux)
+                if let rest = (input.poster as? CGEventPoster)?.untyped, !rest.isEmpty {
+                    guard !goesOn() else { return LivePostResult(ok: false, message: "the text could not be typed") }
+                    // Resume goes on with the rest, where the cursor is then.
+                    active.withLock {
+                        if $0.planIndex < $0.plan.count { $0.plan[$0.planIndex] = .type(text: rest, into: nil) }
+                    }
+                    return .interrupted
+                }
+            #endif
             return LivePostResult(ok: true, message: "typed")
         case .scroll(let direction, let amount, let at):
             guard await borrowMouse(active, while: goesOn) else { return .interrupted }

@@ -546,6 +546,11 @@ public func liveTree(excludePid: Int32? = nil, frontPid: pid_t? = nil) throws ->
     }
     var frontExcluded = false
     if let excludePid, front?.pid == excludePid { front = nil; frontExcluded = true }
+    #if os(Linux)
+        // A Mac always has an app in front, if only the Finder. An empty
+        // workspace has none, and is where most apps are opened.
+        if front == nil, frontPid ?? 0 <= 0 { return LiveTree(app: ("Desktop", 0), elements: [], walkMs: 0, webArea: nil) }
+    #endif
     let appRef: AXUIElement
     var appName = front
     if let front {
