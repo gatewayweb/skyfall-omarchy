@@ -71,6 +71,12 @@ int sf_pointer_scroll(int horizontal, int notches);
 /// A move of nothing: makes the window under the pointer look at it again.
 int sf_pointer_nudge(void);
 
+/// Type characters (Unicode, "\n" for Return). Returns how many were typed, fewer
+/// when `stop` became 1 on the way, or a negative errno.
+int sf_keyboard_type(const uint32_t *text, int length, volatile int32_t *stop);
+/// Press one key by its xkb name with modifiers held: 1 Shift, 4 Control, 8 Alt, 64 Super.
+int sf_keyboard_press(const char *symbol, uint32_t modifiers);
+
 /* -- Sockets ------------------------------------------------------------ */
 
 /* The process at the other end of a Unix socket, as the kernel knows it.

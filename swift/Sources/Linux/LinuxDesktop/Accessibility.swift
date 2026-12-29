@@ -213,14 +213,33 @@ public enum Keyboard {
             return state("up")
         }
         // A key the layout does not have: this brings a layout of its own.
-        let hold = modifiers.flatMap { ["-M", $0] }
-        return HostCommand.run(["wtype"] + hold + ["-k", name]) != nil
+        let bits: [String: UInt32] = ["shift": 1, "ctrl": 4, "alt": 8]
+        return sf_keyboard_press(name, modifiers.reduce(0) { $0 | (bits[$1] ?? 0) }) == 0
     }
 
-    /// Any text in any script. The text goes in through a pipe: as an argument
-    /// everyone on this computer could read it.
+    private final class Interrupt: @unchecked Sendable {
+        let flag = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
+        init() { flag.pointee = 0 }
+    }
+
+    private static let interrupt = Interrupt()
+
+    /// The characters to type for `text`: whole ones where a script has them,
+    /// and nothing that is a command to a terminal.
+    static func characters(_ text: String) -> [UInt32] {
+        text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .precomposedStringWithCanonicalMapping.unicodeScalars.map(\.value)
+            .filter { $0 == 9 || $0 == 10 || ($0 >= 32 && !(127..<160).contains($0)) }
+    }
+
+    /// Any text in any script. False when it did not all go in.
     @discardableResult
     public static func type(_ text: String) -> Bool {
-        HostCommand.run(["wtype", "-s", "40", "-d", "2", "-"], input: Data(text.utf8), timeoutMs: 60_000) != nil
+        let characters = characters(text)
+        interrupt.flag.pointee = 0
+        return sf_keyboard_type(characters, Int32(characters.count), interrupt.flag) == characters.count
     }
+
+    /// Stop typing at once, in the middle of a text.
+    public static func stopTyping() { interrupt.flag.pointee = 1 }
 }

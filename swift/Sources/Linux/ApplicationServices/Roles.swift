@@ -6,7 +6,7 @@ import LinuxDesktop
 // ---------------------------------------------------------------------------
 
 enum AXRoles {
-    static let password: UInt32 = 40, menuBar: UInt32 = 34, menuItem: UInt32 = 35
+    static let dropdown: UInt32 = 11, password: UInt32 = 40, menuBar: UInt32 = 34, menuItem: UInt32 = 35
 
     private static let names: [UInt32: String] = [
         2: "AXGroup", 5: "AXGroup", 6: "AXGroup", 7: "AXCheckBox", 8: "AXMenuItem", 9: "AXWindow", 10: "AXButton",
@@ -87,6 +87,9 @@ enum AXRoles {
     static func canPress(_ node: A11yNode) -> Bool {
         guard node.hasAction else { return false }
         let role = names[node.role] ?? ""
+        // An option of a dropdown takes the press and leaves the list open;
+        // a row can take it and do nothing. What can be seen is clicked.
+        if ["AXMenuItem", "AXRow", "AXCell"].contains(role), node.states.contains(.showing) { return false }
         if ["AXStaticText", "AXImage", "AXGroup", "AXUnknown", "AXWebArea", "AXHeading"].contains(role) {
             return node.states.rawValue & (1 << 11 | 1 << 22) != 0
         }

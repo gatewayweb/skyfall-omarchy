@@ -98,7 +98,9 @@ public final class Desk: @unchecked Sendable {
             guard text.count <= Self.longestRequest else { return "That is too long for one request." }
             guard !isBusy else { return "Skyfall is still at work. Stop it first." }
             driver.submitRequest(text, previewOnly: call.show ?? false)
-        case .stop: driver.globalStop()
+        case .stop:
+            Keyboard.stopTyping()
+            driver.globalStop()
         case .resume: driver.resumeLiveRequest()
         case .undo: return driver.undoLastAction() ? nil : "There is nothing to undo."
         case .warm: driver.warmModel()

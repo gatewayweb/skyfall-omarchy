@@ -118,7 +118,9 @@ let package = Package(
     package.targets += [
         .target(
             name: "CLinuxDesktop", path: "Sources/Linux/CLinuxDesktop",
-            exclude: ["wlr-virtual-pointer-unstable-v1.xml", "ext-idle-notify-v1.xml"],
+            exclude: [
+                "wlr-virtual-pointer-unstable-v1.xml", "virtual-keyboard-unstable-v1.xml", "ext-idle-notify-v1.xml",
+            ],
             linkerSettings: [.linkedLibrary("systemd"), .linkedLibrary("wayland-client")]
         ),
         .target(name: "LinuxDesktop", dependencies: ["CLinuxDesktop"], path: "Sources/Linux/LinuxDesktop"),

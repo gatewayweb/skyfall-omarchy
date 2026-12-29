@@ -150,6 +150,16 @@ final class WindowReading: @unchecked Sendable {
         return false
     }
 
+    /// What a dropdown is set to: the chosen one of its options.
+    func choice(_ index: Int) -> String? {
+        var next = children[index]
+        while let first = next.popLast() {
+            if nodes[first].states.contains(.selected), !nodes[first].name.isEmpty { return nodes[first].name }
+            next += children[first]
+        }
+        return nil
+    }
+
     /// The smallest thing shown at `point`.
     func hit(_ point: CGPoint) -> Int? {
         var best: (index: Int, area: Double)?
@@ -237,8 +247,11 @@ enum Applications {
             let read = A11y.tree(bus: root.bus, path: root.path)
         else { return nil }
         ChangeWatch.shared.keepAwake()
+        let middle = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        let scale = Hyprland.outputs().first { $0.frame.contains(middle) }?.scale ?? 1
+        let nodes = logical(read.nodes, scale: scale, window: window.frame.size)
         let reading = WindowReading(
-            pid: pid, nodes: read.nodes, origin: origin(of: read.nodes[0].frame, in: window), isPartial: read.isPartial
+            pid: pid, nodes: nodes, origin: origin(of: nodes[0].frame, in: window), isPartial: read.isPartial
         )
         cache.lock.lock()
         cache.latest[pid] = reading
@@ -260,6 +273,40 @@ enum Applications {
             return score
         }
         return windows.max { score($0) < score($1) }
+    }
+
+    /// Every frame in logical pixels. Chromium says where its toolbar is in
+    /// those, and where things are on a page in the screen's own, so a page
+    /// comes out as many times too large as the screen is scaled. An
+    /// application that Hyprland does not scale does the same with its window.
+    static func logical(_ nodes: [A11yNode], scale: Double, window: CGSize) -> [A11yNode] {
+        guard abs(scale - 1) > 0.01, let root = nodes.first else { return nodes }
+        func isScaled(_ size: CGSize?, against other: CGSize?) -> (width: Bool, height: Bool) {
+            guard let size, let other, other.width > 0, other.height > 0 else { return (false, false) }
+            func fits(_ a: Double, _ b: Double) -> Bool { abs(a - b * scale) <= max(3, b * scale * 0.02) }
+            return (fits(size.width, other.width), fits(size.height, other.height))
+        }
+        let whole = isScaled(root.frame?.size, against: window)
+        var isPhysical = [Bool](repeating: whole.width && whole.height, count: nodes.count)
+        var result = nodes
+        for index in nodes.indices {
+            let node = nodes[index]
+            if index > 0 { isPhysical[index] = isPhysical[node.parent] }
+            if !isPhysical[index], AXRoles.isPage(node.role) {
+                // The part of the window the page fills.
+                var around = node.parent
+                while around >= 0, (nodes[around].frame?.width ?? 0) <= 0 || (nodes[around].frame?.height ?? 0) <= 0 {
+                    around = nodes[around].parent
+                }
+                let page = isScaled(node.frame?.size, against: around >= 0 ? nodes[around].frame?.size : window)
+                isPhysical[index] = page.width || page.height
+            }
+            guard isPhysical[index], let frame = node.frame else { continue }
+            result[index].frame = CGRect(
+                x: frame.minX / scale, y: frame.minY / scale, width: frame.width / scale, height: frame.height / scale
+            )
+        }
+        return result
     }
 
     /// Where the window's own coordinates begin on the screen. A toolkit that
@@ -379,6 +426,7 @@ public final class AXUIElement: Hashable, @unchecked Sendable {
                 guard WindowReading.nowMs() - window.readAtMs > 100, node.role != AXRoles.password else { return text(node.value) }
                 return A11y.text(bus: node.bus, path: node.path) ?? text(node.value)
             }
+            if node.role == AXRoles.dropdown { return text(window.choice(index)) }
             return AXRoles.isText(node.role) ? text(node.name) ?? text(node.value) : nil
         case "AXEnabled":
             return NSNumber(value: node.states.contains(.enabled) || node.states.contains(.sensitive))

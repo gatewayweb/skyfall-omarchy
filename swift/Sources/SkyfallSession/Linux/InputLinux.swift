@@ -6,8 +6,8 @@ import LinuxDesktop
 import SkyfallCore
 
 // ---------------------------------------------------------------------------
-// Input on Linux: keys and text through Hyprland and wtype, the pointer through
-// Hyprland and a virtual one
+// Input on Linux: keys through Hyprland, text through a virtual keyboard, the
+// pointer through Hyprland and a virtual one
 //
 // Requests and shortcuts keep the Mac's names all the way down to here. Only
 // what is sent differs: Command is Ctrl, or Ctrl+Shift in a terminal, where
@@ -46,7 +46,7 @@ public final class CGEventPoster: InputPosting, @unchecked Sendable {
 
     public func postText(_ text: String) {
         guard !text.isEmpty else { return }
-        InputWatch.shared.posting { _ = Keyboard.type(text) }
+        InputWatch.shared.typing { _ = Keyboard.type(text) }
     }
 
     private func move(to point: CGPoint) {
@@ -106,6 +106,7 @@ final class InputWatch: @unchecked Sendable {
     private var isActing = false
     private var isRunning = false
     private var busy = 0
+    private var isTyping = false
     private var ownUntilMs = 0.0
     private var place: CGPoint?
 
@@ -117,6 +118,19 @@ final class InputWatch: @unchecked Sendable {
             busy -= 1
             ownUntilMs = max(ownUntilMs, LiveClock.nowMs() + Self.echoMs)
         }
+    }
+
+    /// A long text takes seconds. Keys in between cannot be told from
+    /// Skyfall's own, but it leaves the pointer alone: when that moves, the
+    /// person wants something else, and the rest is not typed.
+    func typing(_ post: () -> Void) {
+        let now = Hyprland.cursor()
+        lock.withLock {
+            isTyping = true
+            place = now ?? place
+        }
+        posting(post)
+        lock.withLock { isTyping = false }
     }
 
     func moved(to point: CGPoint) { lock.withLock { place = point } }
@@ -180,16 +194,17 @@ final class InputWatch: @unchecked Sendable {
 
     /// The pointer is somewhere Skyfall did not put it.
     private func look() {
-        guard lock.withLock({ busy == 0 }), let now = Hyprland.cursor() else { return }
+        guard lock.withLock({ busy == 0 || isTyping }), let now = Hyprland.cursor() else { return }
         let told = lock.withLock { () -> (@Sendable (TapEvent) -> Void)? in
-            guard busy == 0 else { return nil }
-            guard let before = place, LiveClock.nowMs() > ownUntilMs else {
+            guard busy == 0 || isTyping else { return nil }
+            guard let before = place, isTyping || LiveClock.nowMs() > ownUntilMs else {
                 // Not known yet, or still settling where Skyfall put it.
                 if place == nil { place = now }
                 return nil
             }
             guard hypot(now.x - before.x, now.y - before.y) >= 2 else { return nil }
             place = now
+            if isTyping { Keyboard.stopTyping() }
             return handler
         }
         told?(TapEvent(type: .mouseMoved, location: now))

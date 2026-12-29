@@ -57,6 +57,9 @@ struct Ask: ParsableCommand {
         if let problem = try DeskLine.send("ask", text: request.joined(separator: " "), show: show) {
             throw SkyfallError(problem)
         }
+        // A step is news when it happens, also for a script that reads them;
+        // print() would hold them back until the end.
+        func say(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").utf8)) }
         var said = ""
         var failed = false
         try DeskLine.watch { news in
@@ -68,11 +71,11 @@ struct Ask: ParsableCommand {
             default: news.text
             }
             if let line, line != said {
-                print(line)
+                say(line)
                 said = line
             }
             failed = ["failed", "stopped", "declined"].contains(news.phase)
-            if news.isOver, news.text == nil { print(news.phase == "done" ? "Done." : news.phase.capitalized + ".") }
+            if news.isOver, news.text == nil { say(news.phase == "done" ? "Done." : news.phase.capitalized + ".") }
             return !news.isOver
         }
         if failed { throw ExitCode.failure }
