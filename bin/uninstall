@@ -1,6 +1,7 @@
 #!/bin/bash
-# Takes back what bin/install did. The models stay, they are gigabytes to
-# download again: --models removes them too.
+# Takes back what bin/install did, and deletes Skyfall's settings and its list
+# of what it did. The models stay, they are gigabytes to download again:
+# --models removes them too.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$root/linux/places.sh"
@@ -20,5 +21,6 @@ for flags in "${browser_flags[@]}"; do
   [[ ! -f $flags ]] || sed -i "/^$browser_flag\$/d" "$flags"
 done
 rm -f "$program" "$data/keymap.json" "$HOME/.config/skyfall.plist"
+rm -rf "$history"
 if [[ ${1:-} == --models ]]; then rm -rf "$data/models" "$HOME/.config/skyfall"; fi
 echo "Skyfall is gone.$([[ -d $data/models ]] && echo " Its models are still in $data/models.")"

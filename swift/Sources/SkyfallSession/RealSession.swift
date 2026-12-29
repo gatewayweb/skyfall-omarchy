@@ -2367,7 +2367,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         guard let model = await readyModel(),
             let score = try? modelWork.withLock({ try secondOpinion(context, model: model) })
         else { return "Skyfall\u{2019}s second opinion on this step is not available, so it asks you." }
+        #if os(Linux)
+        let threshold = (try? ModelChoice.current().plannerOption())?.asksFrom ?? SECOND_OPINION_THRESHOLD
+        #else
         let threshold = InstalledModel.load(from: modelsRoot)?.secondOpinionThreshold ?? SECOND_OPINION_THRESHOLD
+        #endif
         return score >= threshold
             ? "Skyfall is not sure this step is harmless. It may spend, send, delete or change something." : nil
     }

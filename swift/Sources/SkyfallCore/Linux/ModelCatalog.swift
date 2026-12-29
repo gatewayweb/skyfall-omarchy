@@ -50,6 +50,11 @@ public struct ModelOption: Codable, Equatable, Sendable {
     /// every look at the screen slower.
     public var imageTokens: Int?
     public var canPlan = true
+    /// How much doubt about an agent's step makes Skyfall ask the person, as
+    /// `SECOND_OPINION_THRESHOLD`. Each model weighs a yes differently: this
+    /// was set on the "dev" cases of `skyfall bench second-opinion`. One
+    /// nobody measured gets upstream's, with which it asks about nearly all.
+    public var asksFrom: Double?
 
     public var files: [ModelFile] { [weights, eyes].compactMap { $0 } }
     public var bytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
@@ -83,7 +88,7 @@ public enum ModelCatalog {
                 "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634", 3_349_516_256),
             eyes: file("gemma-4-E2B-mmproj.gguf", e2b, "gemma-4-E2B-it-mmproj.gguf",
                 "021059cce659fe7f9170d5599761d7bbaf644b798dab9503aca30dc43e6beb14", 986_833_664),
-            turns: .gemma, pointing: .gemma, imageTokens: 1120
+            turns: .gemma, pointing: .gemma, imageTokens: 1120, asksFrom: -2.75
         ),
         ModelOption(
             id: "gemma-4-e4b", name: "Gemma 4 E4B", note: "Larger, slower, understands more", license: "Apache-2.0",

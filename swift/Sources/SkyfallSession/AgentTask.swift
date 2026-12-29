@@ -215,10 +215,16 @@ private struct Refusal: Error {
     init(_ text: String) { self.text = text }
 }
 
+#if os(Linux)
+private let promptNotice = """
+    The system is asking the person for a password. Only they can answer it: wait until they have, then try again.
+    """
+#else
 private let promptNotice = """
     macOS is asking the person for a password or a permission. Only they can answer it: wait until they have, then \
     try again.
     """
+#endif
 
 extension RealSession {
     /// Answer one call of a coding agent.
@@ -401,7 +407,7 @@ extension RealSession {
                 throw Refusal("Several apps are called that: \(several.map(\.name).joined(separator: ", ")). Give the full name.")
             case .none:
                 guard let running = Self.runningApp(named: name), let bundleId = running.bundleIdentifier else {
-                    throw Refusal("There is no app called \u{201C}\(name.prefix(60))\u{201D} on this Mac.")
+                    throw Refusal("There is no app called \u{201C}\(name.prefix(60))\u{201D} on this computer.")
                 }
                 app = AppRef(bundleId: bundleId, name: running.localizedName ?? name, url: running.bundleURL?.absoluteString)
             }

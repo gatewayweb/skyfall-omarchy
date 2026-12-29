@@ -13,7 +13,7 @@ public final class AgentRelay: @unchecked Sendable {
     static let versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
     static let instructions = """
-        Skyfall lets you work the Mac's apps for the person at this Mac. `open` an app, `look` at it, then `click`, \
+        Skyfall lets you work the apps on this computer for the person at it. `open` an app, `look` at it, then `click`, \
         `type`, `press` and `scroll` with the ids `look` gave, one step at a time; look again when the window has \
         changed. The person approves each app once and every risky step (sending, deleting, buying, giving a \
         permission) with a real click; you cannot, so a call may wait for them. If they say no or do not answer, do \

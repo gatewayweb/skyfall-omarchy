@@ -12,8 +12,8 @@ import SkyfallSession
 struct Models: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "models",
-        abstract: "List, download and choose the models",
-        subcommands: [ModelsList.self, ModelsGet.self, ModelsUse.self],
+        abstract: "List, download, choose and remove the models",
+        subcommands: [ModelsList.self, ModelsGet.self, ModelsUse.self, ModelsRemove.self],
         defaultSubcommand: ModelsList.self
     )
 }
@@ -140,6 +140,28 @@ struct ModelsUse: ParsableCommand {
             try DeskLine.send("quit")
             print("Skyfall uses it from the next request on.")
         }
+    }
+}
+
+struct ModelsRemove: ParsableCommand {
+    static let configuration = CommandConfiguration(commandName: "remove", abstract: "Delete a downloaded model")
+
+    @Argument(help: "The model's id, from `skyfall models`.")
+    var id: String
+
+    func run() throws {
+        let choice = try ModelChoice.current()
+        let option = try choice.option(id)
+        guard ![choice.planner, choice.pointer].contains(option.id) else {
+            throw SkyfallError("\(option.name) is in use; choose another one first: skyfall models use")
+        }
+        let root = modelRoot()
+        var freed: Int64 = 0
+        for file in option.files where !file.name.contains("/") {
+            for place in [root.appendingPathComponent(file.name), root.appendingPathComponent(file.name + ".part")]
+            where (try? FileManager.default.removeItem(at: place)) != nil { freed = option.bytes }
+        }
+        print(freed > 0 ? "\(option.name) is deleted (\(gigabytes(freed)))." : "\(option.name) was not downloaded.")
     }
 }
 #endif
