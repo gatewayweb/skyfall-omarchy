@@ -95,6 +95,22 @@ extension LiveInputController {
     static func pointerPlace() -> CGPoint? { Hyprland.cursor() }
 }
 
+/// Tells a hand on the keyboard from the compositor's own signs of life. It
+/// reports a use also when a page puts the cursor into a field, but then once.
+/// A key or a button reports twice, as it goes down and as it comes up.
+struct HandSigns {
+    static let withinMs = 800.0
+    private var lastMs: Double?
+
+    /// Whether this sign and the one before it can only be a hand.
+    mutating func isHand(atMs now: Double) -> Bool {
+        defer { lastMs = now }
+        return lastMs.map { now - $0 < Self.withinMs } ?? false
+    }
+
+    mutating func forget() { lastMs = nil }
+}
+
 /// Notices that the person uses the mouse or the keyboard while Skyfall acts.
 ///
 /// Wayland lets no program see the input of another. What can be known is
@@ -108,6 +124,8 @@ final class InputWatch: @unchecked Sendable {
     /// The key that sent the request is let go, and the hand leaves it.
     private static let startMs = 450.0
     private static let intervalMs = 30.0
+    /// Shorter than a key is held, so that it reports going down and coming up.
+    private static let quietMs = 30
 
     private let lock = NSCondition()
     private var handler: (@Sendable (TapEvent) -> Void)?
@@ -117,6 +135,7 @@ final class InputWatch: @unchecked Sendable {
     private var isTyping = false
     private var ownUntilMs = 0.0
     private var place: CGPoint?
+    private var signs = HandSigns()
 
     /// Run `post`, whose input is not the person's.
     func posting(_ post: () -> Void) {
@@ -125,6 +144,7 @@ final class InputWatch: @unchecked Sendable {
         lock.withLock {
             busy -= 1
             ownUntilMs = max(ownUntilMs, LiveClock.nowMs() + Self.echoMs)
+            signs.forget()
         }
     }
 
@@ -151,6 +171,7 @@ final class InputWatch: @unchecked Sendable {
             if acting {
                 ownUntilMs = max(ownUntilMs, LiveClock.nowMs() + Self.startMs)
                 place = nil
+                signs.forget()
             }
             lock.broadcast()
         }
@@ -172,6 +193,7 @@ final class InputWatch: @unchecked Sendable {
             return !isRunning
         }
         if first {
+            A11y.onActing { [self] in posting {} }
             let thread = Thread { [self] in run() }
             thread.name = "skyfall-takeover"
             thread.start()
@@ -191,7 +213,7 @@ final class InputWatch: @unchecked Sendable {
             lock.lock()
             while !isActing || handler == nil { lock.wait() }
             lock.unlock()
-            let hears = InputActivity.start(quietMs: 60) { [self] in used() }
+            let hears = InputActivity.start(quietMs: Self.quietMs) { [self] in used() }
             while lock.withLock({ isActing && handler != nil }) {
                 look()
                 Thread.sleep(forTimeInterval: Self.intervalMs / 1000)
@@ -228,7 +250,9 @@ final class InputWatch: @unchecked Sendable {
     /// known. When it was the pointer that moved, `look` says so.
     private func used() {
         let (told, before) = lock.withLock { () -> ((@Sendable (TapEvent) -> Void)?, CGPoint?) in
-            (busy == 0 && LiveClock.nowMs() > ownUntilMs ? handler : nil, place)
+            let now = LiveClock.nowMs()
+            guard busy == 0, now > ownUntilMs, signs.isHand(atMs: now) else { return (nil, nil) }
+            return (handler, place)
         }
         guard let told, let now = Hyprland.cursor() else { return }
         if let before, hypot(now.x - before.x, now.y - before.y) >= 1 { return }

@@ -1490,11 +1490,12 @@ private final class FirstTextClock: @unchecked Sendable {
 /// The answer route's prompt. It says whose data the screen shows and to answer
 /// from the screen: without that, "What reminders do I have?" got "I do not
 /// have access to your personal reminders" with the reminders in the list.
-func treeAnswerPrompt(_ elements: [Element], question: String) -> String {
+func treeAnswerPrompt(_ elements: [Element], question: String, text: [String] = []) -> String {
     var prompt = "<|turn>system\n"
     prompt += "You answer one request about a screen from its element list.\n"
     prompt += "The screen shows the user's own data.\n"
     prompt += "Screen: \(answerSummary(elements))\n"
+    if !text.isEmpty { prompt += "Text on the screen:\n\(text.joined(separator: "\n"))\n" }
     prompt += "Request: \(question)\n"
     prompt += "Answer from the screen in at most 40 words of plain text. Nothing else.\n"
     prompt += "<turn|>\n"
@@ -1507,13 +1508,18 @@ func treeAnswerPrompt(_ elements: [Element], question: String) -> String {
 func treeTextAnswer(
     _ elements: [Element], question: String, model: any Model, progress: ReplyProgress? = nil
 ) throws -> AnswerResult {
-    let totalChars = elements.reduce(0) { $0 + $1.label.count }
+    #if os(Linux)
+    let said = textBetween(elements, question: question)
+    #else
+    let said: [String] = []
+    #endif
+    let totalChars = elements.reduce(0) { $0 + $1.label.count } + said.reduce(0) { $0 + $1.count }
     guard totalChars >= TREE_ANSWER_MIN_CHARS else {
         throw SkyfallError(
             "answer route: the tree carries \(totalChars) chars of labels, below the \(TREE_ANSWER_MIN_CHARS) needed to answer from text"
         )
     }
-    let prompt = treeAnswerPrompt(elements, question: listQuestion(question, on: elements) ?? question)
+    let prompt = treeAnswerPrompt(elements, question: listQuestion(question, on: elements) ?? question, text: said)
     let started = DispatchTime.now()
     let first = FirstTextClock()
     let text = try model.generate(prompt, maxTokens: TREE_ANSWER_MAX_OUTPUT_TOKENS) { text in

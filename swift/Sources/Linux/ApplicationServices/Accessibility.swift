@@ -422,7 +422,11 @@ public final class AXUIElement: Hashable, @unchecked Sendable {
         let node = window.nodes[index]
         func text(_ value: String?) -> Any? { value.flatMap { $0.isEmpty ? nil : $0 } }
         switch name {
-        case "AXRole": return AXRoles.role(node, isWindow: index == 0, inPage: window.isInPage(index))
+        case "AXRole":
+            // A paragraph of a web page has no words itself: they are in its parts.
+            let isOnlyBox = AXRoles.isText(node.role) && !window.children[index].isEmpty
+                && !(node.name + (node.value ?? "")).contains { !$0.isWhitespace && $0 != "\u{FFFC}" }
+            return isOnlyBox ? "AXGroup" : AXRoles.role(node, isWindow: index == 0, inPage: window.isInPage(index))
         case "AXSubrole": return AXRoles.subrole(node)
         case "AXRoleDescription": return AXRoles.words(node)
         case "AXTitle": return AXRoles.isField(node) || AXRoles.isText(node.role) ? nil : text(node.name)

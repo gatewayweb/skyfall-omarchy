@@ -131,6 +131,21 @@ import Testing
 }
 
 /// Never where passwords are kept, whatever the person allows elsewhere.
+@Suite struct HandSignsTests {
+    private func answers(_ times: [Double]) -> [Bool] {
+        var signs = HandSigns()
+        return times.map { signs.isHand(atMs: $0) }
+    }
+
+    @Test func aKeyGoesDownAndComesUp() {
+        #expect(answers([1000, 1090]) == [false, true])
+    }
+
+    @Test func aPageThatPutsTheCursorInAFieldIsNoHand() {
+        #expect(answers([1000, 3000, 4500]) == [false, false, false])
+    }
+}
+
 @Suite(.serialized) struct SecretsTests {
     private func makeHarness() throws -> LiveHarness {
         let url = SkyfallCore.repoRoot().appendingPathComponent("tests/fixtures/skyfall_fixture_tree.txt")

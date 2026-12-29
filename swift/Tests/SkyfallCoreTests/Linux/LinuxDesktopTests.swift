@@ -112,6 +112,20 @@ import Testing
         #expect(Applications.logical(nodes, scale: 1, window: CGSize(width: 1000, height: 700)).map(\.frame) == nodes.map(\.frame))
     }
 
+    @Test("A paragraph is a text only when it has words itself")
+    func paragraph() {
+        var said = node(0, 73, .zero), part = node(1, 116, .zero)
+        said.value = "\u{FFFC}"
+        part.name = "Green tea is steeped for two minutes."
+        func role(_ nodes: [A11yNode]) -> String? {
+            AXUIElement(.init(pid: 1, nodes: nodes, origin: .zero, isPartial: false), 1).attribute("AXRole") as? String
+        }
+        #expect(role([node(-1, 23, .zero), said, part]) == "AXGroup")
+        #expect(role([node(-1, 23, .zero), said]) == "AXStaticText")
+        said.value = "Green tea"
+        #expect(role([node(-1, 23, .zero), said, part]) == "AXStaticText")
+    }
+
     @Test("A program that is started inherits no open file")
     func launch() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("skyfall-launch-\(UUID().uuidString)")
@@ -268,6 +282,16 @@ private final class SureOfAnything: Model, @unchecked Sendable {
         #expect(namedControls("click on shop", phrase: "on shop", in: [heading, link]) == [1])
         #expect(namedControls("click on shop", phrase: "on shop", in: [link, link]).count == 2)
         #expect(sortedBy("sort the list by price") == "price")
+    }
+
+    @Test("Of a long page a question gets the lines about it, in their order")
+    func lines() {
+        let texts = ["The shop opens at ten.", "Rain is likely.", "The keeper was called Marten.", "It was late.", "The keeper had a dog."]
+        #expect(linesFor("who is the keeper?", of: texts, limit: 1000) == texts)
+        #expect(linesFor("what was the keeper called?", of: texts, limit: 55) == [texts[2], texts[4]])
+        let prompt = treeAnswerPrompt([], question: "Who?", text: texts)
+        #expect(prompt.contains("Text on the screen:\nThe shop opens at ten.\nRain"))
+        #expect(!treeAnswerPrompt([], question: "Who?").contains("Text on the screen"))
     }
 }
 #endif

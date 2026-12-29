@@ -98,12 +98,32 @@ public enum A11y {
         return (nodes, tree.pointee.truncated != 0)
     }
 
-    public static func press(bus: String, path: String) -> Bool { sf_a11y_do_action(bus, path, 0) == 1 }
-    public static func focus(bus: String, path: String) -> Bool { sf_a11y_grab_focus(bus, path) == 1 }
-    public static func scrollTo(bus: String, path: String) -> Bool { sf_a11y_scroll_to(bus, path) == 1 }
-    public static func setText(bus: String, path: String, _ text: String) -> Bool { sf_a11y_set_text(bus, path, text) == 1 }
+    public static func press(bus: String, path: String) -> Bool { acting { sf_a11y_do_action(bus, path, 0) } }
+    public static func focus(bus: String, path: String) -> Bool { acting { sf_a11y_grab_focus(bus, path) } }
+    public static func scrollTo(bus: String, path: String) -> Bool { acting { sf_a11y_scroll_to(bus, path) } }
+    public static func setText(bus: String, path: String, _ text: String) -> Bool { acting { sf_a11y_set_text(bus, path, text) } }
     public static func select(bus: String, path: String, _ range: Range<Int>) -> Bool {
-        sf_a11y_select(bus, path, Int32(range.lowerBound), Int32(range.upperBound)) == 1
+        acting { sf_a11y_select(bus, path, Int32(range.lowerBound), Int32(range.upperBound)) }
+    }
+
+    private final class Acting: @unchecked Sendable {
+        let lock = NSLock()
+        var handler: (@Sendable () -> Void)?
+    }
+
+    private static let actingListener = Acting()
+
+    /// `handler` hears before and after each change made here. The compositor
+    /// takes some for input: a field that gets the cursor is one.
+    public static func onActing(_ handler: @escaping @Sendable () -> Void) {
+        actingListener.lock.withLock { actingListener.handler = handler }
+    }
+
+    private static func acting(_ change: () -> Int32) -> Bool {
+        let handler = actingListener.lock.withLock { actingListener.handler }
+        handler?()
+        defer { handler?() }
+        return change() == 1
     }
 
     public static func text(bus: String, path: String, max: Int = 4000) -> String? {
