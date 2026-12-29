@@ -103,12 +103,15 @@ public protocol Model: AnyObject {
     /// Prefill the element-list prefix into a cached base session; returns
     /// the prefill time in ms (0.0 when the prefix was already prepared).
     func prepare(_ elements: [ModelElement]) throws -> Double
-    /// Score every selected element id plus `none`; `shortlist` restricts the
-    /// candidates to the `n` elements whose labels share the most words with
-    /// the task (ties: tree order).
     /// True for a model that was not trained to say when nothing on the screen
     /// fits: what it picks gets a second look.
     var needsSecondLook: Bool { get }
+    /// True for a model trained to find things on a picture of the screen, so
+    /// that "click the star" is worth a look when nothing is called that.
+    var pointsWell: Bool { get }
+    /// Score every selected element id plus `none`; `shortlist` restricts the
+    /// candidates to the `n` elements whose labels share the most words with
+    /// the task (ties: tree order).
     func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision
     /// Vision grounding: the normalized 0–1000 grid point for `target`.
     func ground(image: URL, target: String) throws -> GroundPoint
@@ -154,11 +157,12 @@ public protocol Model: AnyObject {
 /// Backends that only implement the original five calls keep working; the
 /// extras throw until the backend grows them.
 extension Model {
+    public var needsSecondLook: Bool { false }
+    public var pointsWell: Bool { false }
+
     public func prepareShuffled(_ elements: [ModelElement]) throws -> Double {
         throw SkyfallError("prepareShuffled is unsupported by \(name)")
     }
-    public var needsSecondLook: Bool { false }
-
     public func decideShuffled(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision {
         throw SkyfallError("decideShuffled is unsupported by \(name)")
     }

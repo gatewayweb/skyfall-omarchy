@@ -22,6 +22,8 @@ struct Serve: AsyncParsableCommand {
 
     func run() async throws {
         guard Hyprland.isRunning else { throw SkyfallError("Skyfall needs a running Hyprland session") }
+        // Not an error: the service would try again for ever.
+        if DeskLine.isRunning { return print("Skyfall is already running.") }
         let (ends, end) = AsyncStream<Void>.makeStream()
         let desk = try Desk(quit: { end.yield() })
         try await desk.start()

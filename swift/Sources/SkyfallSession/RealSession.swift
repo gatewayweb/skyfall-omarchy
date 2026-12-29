@@ -1218,7 +1218,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         ))
         withLock { undoState = nil }
         send(.undoOffer(nil))
+        #if os(Linux)
+        send(.statusText(label))
+        #else
         send(.statusText("\(label) — \(state.offer.shortcut ?? combo.display)"))
+        #endif
         return true
     }
 
@@ -2889,8 +2893,13 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     }
 
     /// The message when the tap cannot be installed.
+    #if os(Linux)
+    static let liveTapUnavailableMessage =
+        "Skyfall can't click or type yet: Hyprland does not answer, so it can't notice when you take over."
+    #else
     static let liveTapUnavailableMessage =
         "Skyfall can't click or type yet: it needs Input Monitoring (System Settings › Privacy & Security) to notice when you take over."
+    #endif
 
     /// Without the tap "all apps" cannot hold: go back to asking, and say why.
     private func refuseAlways() {
@@ -3364,7 +3373,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     }
 
     static func blockedMessage(_ name: String) -> String {
+        #if os(Linux)
+        "Skyfall is set to never act in \(name). You can change that in \(Places.file)."
+        #else
         "Skyfall is set to never act in \(name). You can change that in Settings › Actions."
+        #endif
     }
 
     private func isAllowed(_ app: AppPermissionRequest, active: ActiveRequest) -> Bool {
@@ -3979,7 +3992,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         }
         let live = screenProbeOverride == nil && treeFileOverride == nil
         if isSystemPromptShowing() {
+            #if os(Linux)
+            return "The system is asking for a password. Answer that yourself, then ask again."
+            #else
             return "macOS is asking for a password or a permission. Answer that yourself, then ask again."
+            #endif
         }
         // A password field that says so is handled where it is recognized.
         if live, case .type = action, SystemPrompts.protectsTyping(in: pid_t(pid)),

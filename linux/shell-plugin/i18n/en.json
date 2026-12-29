@@ -5,7 +5,7 @@
   "tooltip": "Skyfall",
   "tooltip.working": "%1 (right-click to stop)",
   "phase.working": "Working…",
-  "phase.shown": "It is here: %1",
+  "phase.shown": "The pointer is on it: %1",
   "phase.stopped": "Stopped",
   "phase.done": "Done",
   "phase.failed": "That did not work",

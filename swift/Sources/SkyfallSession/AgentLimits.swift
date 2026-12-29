@@ -45,12 +45,21 @@ public struct AgentLimits: Codable, Equatable, Sendable {
         (apps ?? [:]).values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
+    #if os(Linux)
+    static let endedMessage = "The time the person gave this agent has ended. They can change that in \(Places.file)."
+    #else
     static let endedMessage =
         "The time the person gave this agent has ended. They can change that in Skyfall, Settings \u{203A} Agents."
+    #endif
 
     /// Does not say which app it was: the agent may not know what is in front.
     var appRefusal: String {
-        "The person has not given this agent that app (Skyfall, Settings \u{203A} Agents). It may use "
+        #if os(Linux)
+        let place = Places.file
+        #else
+        let place = "Skyfall, Settings \u{203A} Agents"
+        #endif
+        return "The person has not given this agent that app (\(place)). It may use "
             + (appNames.isEmpty ? "no apps." : "only: \(appNames.joined(separator: ", ")).")
     }
 }

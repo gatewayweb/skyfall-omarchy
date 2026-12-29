@@ -178,6 +178,21 @@ import Testing
 /// Outside the suite, whose own test is named the same.
 private func wish(_ said: String) -> Setting? { setting(said) }
 
+/// Picks the first thing it is offered and is sure of it, and says no when it
+/// is asked whether that was right: what the published models do at worst.
+private final class SureOfAnything: Model, @unchecked Sendable {
+    var name: String { "sure" }
+    var loadMs: Double { 0 }
+    var needsSecondLook: Bool { true }
+    func ensureReady() throws -> Double { 0 }
+    func prepare(_ elements: [ModelElement]) throws -> Double { 0 }
+    func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision { ModelDecision(index: 0, p: 0.98) }
+    func ground(image: URL, target: String) throws -> GroundPoint { GroundPoint(y: 500, x: 500) }
+    func verify(label: String, role: String, task: String) throws -> VerifyResult {
+        VerifyResult(text: "no", pYes: 0.2, firstTokenMs: 0, totalMs: 0)
+    }
+}
+
 /// The sentences the published models get wrong, read by rule.
 @Suite struct PlainWordsTests {
     @Test("Set, change and switch a named thing to a value", arguments: [
@@ -218,6 +233,32 @@ private func wish(_ said: String) -> Setting? { setting(said) }
         #expect(parseRequest("scroll all the way up") == .single(.scroll(.up, amount: 60)))
         #expect(parseRequest("scroll to the top of the page") == .single(.scroll(.up, amount: 60)))
         #expect(parseRequest("scroll down") == .single(.scroll(.down, amount: 1)))
+    }
+
+    @Test("Words that are to be typed do not point back at the last request")
+    func typedWords() {
+        #expect(!isFollowUpReference(withoutTypedText("type I will send it on Monday in the message field")))
+        #expect(!isFollowUpReference(withoutTypedText("type one two three in the message field")))
+        #expect(isFollowUpReference(withoutTypedText("type good morning to all in it")))
+        #expect(isFollowUpReference(withoutTypedText("type it again")))
+        #expect(isFollowUpReference(withoutTypedText("click that one")))
+    }
+
+    @Test("A word answered to by one click does not vouch for the next")
+    func secondLook() throws {
+        func next(_ goal: String, _ done: [String], _ labels: [(String, String)]) throws -> String {
+            let elements = labels.enumerated().map { index, it in
+                Element(id: "\(index)", role: it.0, label: it.1, x: 0, y: Double(index) * 20, width: 10, height: 10, enabled: true)
+            }
+            return "\(try planNextStep(goal: goal, done: done, elements: elements, appName: "Browser", model: SureOfAnything()).step)"
+        }
+        // "Map" was clicked for it; the tab of that name is not the star.
+        #expect(try next("the star on the map", ["click Map"], [("AXRadioButton", "Map - Town library")]) == "stuck")
+        #expect(try next("the star on the map", [], [("AXWebArea", "Map - Town library")]) == "stuck")
+        #expect(try next("open the events and the poetry evening", ["click Events"], [("AXLink", "Poetry evening")]).contains("Poetry evening"))
+        // Neither the right control nor said to be.
+        #expect(try next("click the trash icon", [], [("AXButton", "Close")]) == "stuck")
+        #expect(try next("click the trash icon", [], [("AXButton", "Shop")]) == "stuck")
     }
 
     @Test("What is pressed comes before what is only read")

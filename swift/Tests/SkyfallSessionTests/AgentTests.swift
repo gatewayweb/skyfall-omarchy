@@ -1077,10 +1077,10 @@ private func call(_ id: Int, _ tool: String, _ arguments: String = "{}") -> Stri
         setup.harness.driver.systemPromptProvider = { true }
         setup.relay.receive(call(1, "click", "{\"id\":\"\(id)\"}"))
         let answer = try await setup.lines.answer(1)
-        #expect(answer.isError && answer.text.contains("macOS is asking"))
+        #expect(answer.isError && answer.text.contains("is asking"))
         #expect(!setup.harness.collector.all.contains(where: Self.isConfirm))
         setup.relay.receive(call(2, "look"))
-        #expect(try await setup.lines.answer(2).text.hasPrefix("macOS is asking"))
+        #expect(try await setup.lines.answer(2).text.contains("is asking"))
     }
 
     @Test("Apps an agent must not work", arguments: [

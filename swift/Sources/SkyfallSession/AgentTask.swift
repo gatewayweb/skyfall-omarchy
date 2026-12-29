@@ -242,16 +242,26 @@ extension RealSession {
             return await look(at: call.app, find: call.find, memory: memory, limits: limits)
         case .screenshot:
             guard settings.takesPictures else {
+                #if os(Linux)
+                return AgentReply("Pictures are turned off. The person can turn them on in \(Places.file).", isError: true)
+                #else
                 return AgentReply(
                     "Pictures are turned off. The person can turn them on in Skyfall, Settings \u{203A} Agents.", isError: true
                 )
+                #endif
             }
             return await picture(of: call.app, limits: limits)
         case .click, .type, .press, .scroll, .drag, .open:
             guard settings.access == .act, !limits.readsOnly else {
+                #if os(Linux)
+                return AgentReply(
+                    "The person lets \(limits.readsOnly ? "this agent" : "coding agents") read the screen only (\(Places.agents)).", isError: true
+                )
+                #else
                 return AgentReply(
                     "The person lets \(limits.readsOnly ? "this agent" : "coding agents") read the screen only (Skyfall, Settings \u{203A} Agents).", isError: true
                 )
+                #endif
             }
             guard !isSystemPromptShowing() else { return AgentReply(promptNotice, isError: true) }
             let agent: AgentTask
@@ -455,7 +465,11 @@ extension RealSession {
             return AgentReply((error as? Refusal)?.text ?? "\(error)", isError: true)
         }
         guard CGPreflightScreenCaptureAccess() else {
+            #if os(Linux)
+            return AgentReply("Skyfall can't take pictures: Hyprland does not answer.", isError: true)
+            #else
             return AgentReply("Skyfall has no Screen Recording permission. The person can give it in System Settings.", isError: true)
+            #endif
         }
         guard let picture = await windowPicture(pid: target.pid) else {
             return AgentReply("\(target.appName) shows no window.", isError: true)

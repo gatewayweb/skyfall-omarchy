@@ -618,7 +618,7 @@ public func planNextStep(
             if isUncalledFor(element, p: pick.p, for: part) { continue }
             #if os(Linux)
             // Against the words that were said, not a shorter way to put them.
-            if try !isBorneOut(element, task: part, model: model) { continue }
+            if try !isBorneOut(element, task: part, done: done, appName: appName, model: model) { continue }
             #endif
             if let wanted, isSwitch(element) {
                 if isNegated(element, for: wanted) { continue }

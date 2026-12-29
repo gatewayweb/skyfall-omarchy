@@ -140,7 +140,10 @@ public struct Decision: Sendable {
     /// Whether `step` clicks the control the picks disagreed about, or one
     /// that looks just like it.
     public func disputes(_ step: Decision) -> Bool {
-        guard isDisputed, let element, case .click(let clicked, _, _)? = step.actions.first else { return false }
+        // Without a need for an answer only the model's own second pick is held
+        // back; what a rule names may still be clicked.
+        guard isDisputed, requiresAnswer || step.p != nil,
+            let element, case .click(let clicked, _, _)? = step.actions.first else { return false }
         return clicked.role == element.role && clicked.label == element.label
     }
 
@@ -1245,7 +1248,9 @@ func elementFallback(
         )
         // Clicking New Note can start "create a note that says hello"
         // without performing the whole request. Let the planner try.
-        result.actions = [.ask(question: "Did you mean \(element.label)? Reply yes or no.")]
+        result.askForClarification(
+            "Did you mean \(element.label)? Reply yes or no.", requiresAnswer: false, isDisputed: model.needsSecondLook
+        )
     }
     return result
 }
@@ -1709,7 +1714,7 @@ private func ruleStages(
     // invoice and forward it" the first part does not refer back at all.
     let parts = goalParts(args.task, payload: typingPayload(args.task))
     if let context = args.followUp, context.ageMs <= FOLLOW_UP_WINDOW_MS, let part = parts.first,
-        let steps = followUpPlan(context, task: part, elements: elements, frontApp: frontApp) {
+        let steps = followUpPlan(context, task: withoutTypedText(part), elements: elements, frontApp: frontApp) {
         var decision = baseDecision(
             task: args.task, stage: .rule, element: nil, click: nil, p: 1.0,
             timings: timings,
@@ -2011,7 +2016,7 @@ func routeTurn(
             ) {
                 point = written
                 args.visionCache?.storeGround(groundKey, point)
-            } else if !namesVisibleTarget(args.task) {
+            } else if !namesVisibleTarget(args.task), !model.pointsWell || Language.clickTarget(args.task) == nil {
                 // Only its text was worth a look: a guessed point is not.
                 if let dir = source.captureDir { try? FileManager.default.removeItem(at: dir) }
                 return ask("Which element did you mean?")
@@ -2049,7 +2054,8 @@ func routeTurn(
             result.actions = [.clickPoint(x: clickX, y: clickY, target: picked ?? phrase)]
             if let dir = source.captureDir { try? FileManager.default.removeItem(at: dir) }
             var found = finish(result, totalStarted: totalStarted, frontApp: frontApp)
-            if picked != nil { found.needsConfirmation = true }
+            // Nor is a thing sure to be there that nothing else speaks of.
+            if picked != nil || (timings.groundMs != nil && !namesVisibleTarget(args.task)) { found.needsConfirmation = true }
             return found
         }
         var missed = ask("Which element did you mean?")

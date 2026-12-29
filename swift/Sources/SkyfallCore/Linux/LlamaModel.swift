@@ -31,6 +31,7 @@ public final class LlamaModel: Model {
     public var loadMs: Double { loadMsValue }
     public var recordedCallCount: Int { lock.withLock { calls } }
     public var needsSecondLook: Bool { true }
+    public var pointsWell: Bool { (pointer ?? planner).option.pointing != .gemma }
     public func resetRecordedCallCount() { lock.withLock { calls = 0 } }
 
     public init(choice: ModelChoice, root: URL) throws {

@@ -267,6 +267,14 @@ public func isFollowUpReference(_ task: String) -> Bool {
     }
 }
 
+/// The request without the text it wants typed, whose words point at nothing:
+/// "type I will send it on Monday in the message field". "Type it there" and
+/// "type that one" keep theirs.
+func withoutTypedText(_ task: String) -> String {
+    guard let text = typingPayload(task), appTokens(text).count > 2, let range = task.range(of: text) else { return task }
+    return task.replacingCharacters(in: range, with: "")
+}
+
 /// The words of a task that could name a target on screen.
 public func followUpContentWords(_ task: String) -> [String] {
     appTokens(task).filter { $0.count >= 3 && !FOLLOW_UP_STOPWORDS.contains($0) }

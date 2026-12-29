@@ -119,9 +119,15 @@ func sortedBy(_ request: String) -> String? {
 /// What the model picked, held against the request. A label that shares a word
 /// with it stands. Any other has to pass the question whether pressing it does
 /// what was asked, and one that closes or removes something never passes.
-func isBorneOut(_ element: Element, task: String, model: any Model) throws -> Bool {
+/// Words that a step done has answered to vouch for no other one: for "the
+/// star on the map" all that is called "map" was clicked in turn.
+func isBorneOut(
+    _ element: Element, task: String, done: [String] = [], appName: String? = nil, model: any Model
+) throws -> Bool {
     guard model.needsSecondLook else { return true }
-    let said = words(task).filter { !rankingStopWords.contains($0) }
+    if ["AXWindow", "AXWebArea"].contains(element.role) { return false }
+    let said = done.isEmpty ? words(task).filter { !rankingStopWords.contains($0) }
+        : uncoveredWords(goal: task, done: done, appName: appName)
     if words(element.label).contains(where: { word in said.contains { sameWord($0, word) } }) { return true }
     if undoesSomething(element, unasked: task) { return false }
     return try model.verify(label: element.label, role: element.role, task: task).pYes >= 0.5
