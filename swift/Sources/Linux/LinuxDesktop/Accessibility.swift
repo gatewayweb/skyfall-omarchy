@@ -56,10 +56,10 @@ public struct A11yApp: Sendable, Equatable {
 public enum A11y {
     public static let rootPath = "/org/a11y/atspi/accessible/root"
 
-    /// Ask toolkits to describe their windows. They look at this when it
-    /// changes, and some only when they start.
+    /// Ask toolkits to describe their windows, for as long as this process
+    /// runs. Some look at this only when they start, so the sooner the better.
     @discardableResult
-    public static func setEnabled(_ on: Bool) -> Bool { sf_a11y_set_enabled(on ? 1 : 0) >= 0 }
+    public static func hold() -> Bool { sf_a11y_hold() >= 0 }
 
     public static func apps() -> [A11yApp] {
         var buffer = [sf_app](repeating: sf_app(), count: 256)

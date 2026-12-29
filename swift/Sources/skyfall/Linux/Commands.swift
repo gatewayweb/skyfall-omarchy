@@ -25,6 +25,9 @@ struct Serve: AsyncParsableCommand {
         let (ends, end) = AsyncStream<Void>.makeStream()
         let desk = try Desk(quit: { end.yield() })
         try await desk.start()
+        // Before the first request: a browser asks for this when it starts,
+        // and never again.
+        Thread.detachNewThread { A11y.hold() }
         // Ending with the session must not look like a crash.
         Thread.detachNewThread {
             HostCommand.waitForEnd()

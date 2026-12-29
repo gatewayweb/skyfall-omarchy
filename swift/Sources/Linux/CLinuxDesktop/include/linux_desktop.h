@@ -40,6 +40,11 @@ typedef struct {
 /// Tell toolkits that something reads their trees. Returns the previous value
 /// (0 or 1), or a negative errno.
 int sf_a11y_set_enabled(int enabled);
+/// Turn accessibility on and keep it on while this process runs. The bus turns
+/// it off again when its last listener leaves, and an application that starts
+/// then (Chromium asks only once) stays unreadable until it starts again. May
+/// be called often; it repairs a lost connection.
+int sf_a11y_hold(void);
 /// Applications on the accessibility bus; returns how many were written.
 int sf_a11y_apps(sf_app *out, int capacity);
 /// Read the subtree under `path`. `hidden` also walks what is not showing

@@ -30,6 +30,7 @@ public final class LlamaModel: Model {
     public var name: String { "llama.cpp" }
     public var loadMs: Double { loadMsValue }
     public var recordedCallCount: Int { lock.withLock { calls } }
+    public var needsSecondLook: Bool { true }
     public func resetRecordedCallCount() { lock.withLock { calls = 0 } }
 
     public init(choice: ModelChoice, root: URL) throws {
@@ -158,6 +159,9 @@ public final class LlamaModel: Model {
 
     public func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision {
         let (decision, prefix) = try decide(elements, task: task, shortlist: shortlist, in: .controls)
+        Trace.note(
+            "pick for \(task): \(decision.index.map { "\(elements[$0].role) \(elements[$0].label)" } ?? "none") \(decision.p) of "
+                + elements.map { "\($0.role.dropFirst(2)):\($0.label)" }.joined(separator: " | "))
         lock.withLock { controls = prefix }
         return decision
     }
@@ -185,6 +189,7 @@ public final class LlamaModel: Model {
         )
         let (best, p) = softmaxBest(scores)
         let ms = Self.ms(since: started)
+        Trace.note("is \(role) \(label) right for \(task): \(best == 0 ? "yes" : "no") \(p)")
         return VerifyResult(
             text: best == 0 ? "yes" : "no", pYes: best == 0 ? p : 1 - p, firstTokenMs: ms, totalMs: ms
         )
@@ -227,6 +232,7 @@ public final class LlamaModel: Model {
         let prefix = try routerPrefix()
         let (best, p) = softmaxBest(try scores(prefix + suffixText(task), targets, in: .router))
         ready[.router] = prefix
+        Trace.note("route for \(task): \(routeFromTarget(targets[best], useLetters: letters).map { "\($0)" } ?? "none") \(p)")
         return RouteDecision(
             route: routeFromTarget(targets[best], useLetters: letters), p: p, prefillMs: 0, routeMs: Self.ms(since: started)
         )
@@ -314,6 +320,7 @@ public final class LlamaModel: Model {
         let raw = try converse(
             server, text: style.question(target), image: image, maxTokens: 96, slot: pointer == nil ? .other : nil
         ).text
+        Trace.note("where is \(target): \(raw)")
         guard let point = style.point(raw) else { throw SkyfallError("unparseable ground output: \(raw.prefix(200))") }
         return GroundPoint(y: point.y, x: point.x, raw: raw)
     }

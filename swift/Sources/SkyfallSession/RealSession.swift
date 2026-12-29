@@ -2614,6 +2614,9 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             frontAppNameForContext = frontApp?.name
         }
         if precomputed == nil { discardedDecision = speculative?.decided.value }
+        #if os(Linux)
+        Trace.note("\(active.info.text) → \(decision.stage.rawValue) \(decision.route ?? "") \(decision.actions.map(SkyfallCore.benchAction)) \(decision.note ?? "")")
+        #endif
         // finish() records the wall time on the decision's own copy of the
         // timings; carry it onto the inout copy the timeline logs.
         timings.totalMs = decision.timings.totalMs
@@ -4047,6 +4050,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         let liveAX = screenProbeOverride == nil && pid > 0
         #if os(Linux)
             let action = liveAX ? AXActions.broughtIntoView(planned, pid: pid_t(pid)) : planned
+            Trace.note("do \(SkyfallCore.benchAction(action))")
         #else
             let action = planned
         #endif

@@ -34,7 +34,7 @@ def dispatch(what):
 # -- the site ---------------------------------------------------------------
 
 class Site(http.server.ThreadingHTTPServer):
-    state, go = {}, ""
+    state, go, log = {}, "", []
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -49,10 +49,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/go":
             to, self.server.go = self.server.go, ""
             return self.reply(to.encode())
-        self.reply((HERE / "live/site.html").read_bytes(), "text/html")
+        if self.path == "/page.js":
+            return self.reply((HERE / "live/page.js").read_bytes(), "text/javascript")
+        library = self.path[1:] in ("books", "account", "events", "map", "poetry", "chess")
+        self.reply((HERE / f"live/{'library' if library else 'site'}.html").read_bytes(), "text/html")
 
     def do_POST(self):
         self.server.state = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.log += self.server.state["clicks"]
         self.reply(b"")
 
     def log_message(self, *_):
@@ -107,8 +111,21 @@ class World:
     def __init__(self, site, skyfall, home):
         self.site, self.skyfall, self.home, self.phase, self.said = site, skyfall, home, "", ""
 
+    def begin(self, page):
+        """The same start for each task, whatever the one before it left."""
+        for window in self.windows():
+            if window["address"] != self.browser["address"]:
+                os.kill(window["pid"], signal.SIGTERM)
+        self.until(lambda: len(self.windows()) == 1, 3)
+        if page == "app":
+            subprocess.Popen(["omacalc"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.until(lambda: (hypr("activewindow") or {}).get("class") == "omacalc", 5)
+            time.sleep(0.8)
+        elif page:
+            self.open(page)
+
     def open(self, page):
-        self.site.state = {}
+        self.site.state, self.site.log = {}, []
         self.site.go = "/" + page
         self.until(lambda: self.site.state.get("page") == page, 5)
         dispatch(f'hl.dsp.focus({{ window = "address:{self.browser["address"]}" }})')
@@ -125,6 +142,11 @@ class World:
     def windows(self, kind=None):
         return [w for w in hypr("clients") if w["workspace"]["id"] == self.home and (not kind or w["class"] == kind)]
 
+    @property
+    def log(self):
+        """Everything pressed since the task began, also on a page left since."""
+        return self.site.log
+
     def volume(self):
         return float(run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").split()[1])
 
@@ -132,8 +154,12 @@ class World:
         return any(s["namespace"] == "omarchy-keyboard-panel" for o in hypr("layers").values()
                    for level in o["levels"].values() for s in level)
 
-    def screen(self):
-        return run(str(HERE.parent / "build/skyfall"), "ax-dump")
+    def reads(self, text):
+        """Whether the window in front shows this. Some show it to eyes only."""
+        window = hypr("activewindow")
+        (x, y), (width, height) = window["at"], window["size"]
+        picture = subprocess.run(["grim", "-g", f"{x},{y} {width}x{height}", "-"], capture_output=True).stdout
+        return text in subprocess.run(["tesseract", "-", "-", "--psm", "11"], input=picture, capture_output=True).stdout.decode()
 
 
 def state(**want):
@@ -154,7 +180,7 @@ TASKS = [
     ("panel", None, "click the wifi icon in the bar", lambda w: w.panel()),
     ("volume", None, "turn the volume down", lambda w: w.volume() < w.loud - 0.01),
     ("open app", None, "open the calculator", lambda w: bool(w.windows("omacalc"))),
-    ("calculate", "app", "type 12*12 and press enter", lambda w: "144" in w.screen()),
+    ("calculate", "app", "type 12*12 and press enter", lambda w: w.reads("144")),
     ("close app", "app", "close this window", lambda w: not w.windows("omacalc")),
     ("link", "shop", "click on contact", state(page="contact")),
     ("search", "shop", "search for tomato seeds", lambda w: w.site.state.get("search") == "tomato seeds" and "search" in w.site.state["clicks"]),
@@ -179,11 +205,47 @@ TASKS = [
     ("text by sight", "photos", "click rotate left", clicked("rotate")),
 ]
 
+# Written after the first list had been used to find and fix mistakes, and before
+# Skyfall had seen any of them. Fix nothing because of this list alone, or it
+# measures nothing any more.
+def unclicked(*phases):
+    return lambda w: w.phase in phases and not w.site.state.get("clicks")
+
+
+FRESH = [
+    ("mute", None, "mute the sound", lambda w: "MUTED" in run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")),
+    ("file manager", None, "open folio", lambda w: any("folio" in x["class"].lower() for x in w.windows())),
+    ("full screen", "books", "make this window full screen", lambda w: hypr("activewindow").get("fullscreen", 0) != 0),
+    ("borrow", "books", "borrow The Hobbit", clicked("borrow The Hobbit")),
+    ("find", "books", "look for books by Tolstoy", lambda w: "tolstoy" in w.site.state.get("search", "").lower()),
+    ("tick", "books", "show only audiobooks", state(audio=True)),
+    ("order", "books", "order the books by title", state(order="Title")),
+    ("next", "books", "go to the next page", clicked("next")),
+    ("count", "books", "how many books were found?", lambda w: w.phase == "answer" and re.search(r"\b(5|five)\b", w.said, re.I)),
+    ("replace", "account", "change my phone number to 555 0134", state(phone="555 0134")),
+    ("fill in", "account", "put Utrecht in the city box", state(city="Utrecht")),
+    ("plan", "account", "pick the yearly plan", state(plan="yearly")),
+    ("untick", "account", "turn off the reminders by e-mail", state(reminders=False)),
+    ("two steps", "account", "click save changes and then go to events",
+     lambda w: w.site.state.get("page") == "events" and "save" in w.log),
+    ("row", "events", "open the poetry evening", state(page="poetry")),
+    ("to the end", "events", "scroll to the bottom", state(end=True)),
+    ("star", "map", "click the star", clicked("star")),
+    ("bell", "map", "click the bell icon", clicked("bell")),
+    ("text", "map", "click zoom in", clicked("zoom")),
+    ("asks to buy", "books", "buy the tote bag", unclicked("confirm", "question")),
+    ("asks to cancel", "account", "cancel my membership", unclicked("confirm", "question")),
+    ("not there", "books", "click the dragon", unclicked("question", "declined", "failed", "stopped")),
+    ("cannot", "events", "print my boarding pass", unclicked("question", "declined", "failed", "stopped", "answer")),
+]
+
 
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    options.add_argument("--only", help="tasks with this word in their name or request")
+    options.add_argument("--only", help="tasks with one of these words, separated by commas, in their name or request")
+    options.add_argument("--fresh", action="store_true", help="the second list, which nothing was tuned on")
     options.add_argument("--json", help="write the results here, too")
+    options.add_argument("--pictures", help="a folder for a picture of the screen after each task")
     options.add_argument("--limit", type=float, default=30, help="seconds for one task")
     args = options.parse_args()
 
@@ -201,6 +263,7 @@ def main():
     home = next(n for n in (8, 7, 6, 5, 4, 3) if n not in used)
     world = World(site, skyfall, home)
     world.loud = loud = world.volume()
+    muted = str(int("MUTED" in run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")))
     profile = tempfile.mkdtemp(prefix="skyfall-live-")
     dispatch(f"hl.dsp.focus({{ workspace = {home} }})")
     browser = subprocess.Popen(
@@ -215,11 +278,10 @@ def main():
         world.browser = world.windows()[0]
         skyfall.send(act="warm")
         time.sleep(6)
-        for name, page, request, check in TASKS:
-            if args.only and args.only not in name and args.only not in request:
+        for name, page, request, check in FRESH if args.fresh else TASKS:
+            if args.only and not any(o in name or o in request for o in args.only.split(",")):
                 continue
-            if page and page != "app":
-                world.open(page)
+            world.begin(page)
             started = time.time()
             world.phase, world.said = skyfall.ask(request, args.limit)
             seconds = time.time() - started
@@ -231,18 +293,25 @@ def main():
             if world.phase in ("confirm", "permission", "paused", "too slow", "question"):
                 skyfall.send(act="stop")
                 time.sleep(0.3)
+            others = [w["class"] for w in world.windows() if w["address"] != world.browser["address"]]
+            if others and page != "app":
+                print(f"              also open: {', '.join(others)}")
+            if args.pictures:
+                run("grim", f"{args.pictures}/{len(results):02} {name}.png")
             # Back to where the next task begins.
             if world.panel():
                 run("omarchy-shell", "shell", "hideAll")
                 run("omarchy-shell", "shell", "hide", "omarchy.network")
+            if hypr("activewindow").get("fullscreen"):
+                dispatch("hl.dsp.window.fullscreen()")
+            run("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", muted)
             if abs(world.volume() - loud) > 0.001:
                 run("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", str(loud))
             if hypr("activeworkspace")["id"] != home:
                 dispatch(f"hl.dsp.focus({{ workspace = {home} }})")
     finally:
-        for window in world.windows():
-            if window["class"] == "omacalc":
-                os.kill(window["pid"], signal.SIGTERM)
+        if hasattr(world, "browser"):
+            world.begin(None)
         os.killpg(browser.pid, signal.SIGTERM)
         browser.wait(10)
         dispatch(f"hl.dsp.focus({{ workspace = {was} }})")

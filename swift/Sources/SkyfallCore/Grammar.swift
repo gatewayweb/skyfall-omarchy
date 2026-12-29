@@ -102,6 +102,11 @@ public func parseRequest(_ text: String) -> InstantParse? {
     if let url = parseOpenURL(trimmed) {
         return .single(.openURL(url: url.url, browser: url.browser))
     }
+    #if os(Linux)
+    if let (text, key) = typeThenPress(trimmed), !isFieldMention(text) {
+        return .compound([.type(text: text), .press(key)])
+    }
+    #endif
     if let command = parseSingle(lowered, original: trimmed) {
         // An open request keeps its name list: the cascade resolves the names
         // left to right and the first unresolved name becomes the remainder.
@@ -393,7 +398,13 @@ private func parseCommand(_ lowered: String, original: String) -> Command? {
     // Point / highlight, without clicking.
     for prefix in ["circle ", "point at ", "point to ", "show me where ", "where is "] {
         if lowered.hasPrefix(prefix) {
-            let rest = String(lowered.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+            var rest = String(lowered.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+            // "Show me where the help button is".
+            if prefix == "show me where " {
+                for ending in [" is", " are", " is located"] where rest.hasSuffix(ending) {
+                    rest = String(rest.dropLast(ending.count))
+                }
+            }
             if !rest.isEmpty { return .point(target: rest) }
         }
     }

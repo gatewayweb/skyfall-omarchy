@@ -1608,7 +1608,11 @@ private func ruleStages(
     }
 
     // Stage 1: rule match, no model.
+    #if os(Linux)
+    let matches = namedControls(args.task, phrase: phrase, in: elements)
+    #else
     let matches = ruleMatches(elements, phrase: phrase)
+    #endif
     timings.ruleMs = elapsedMsPublic(instantStarted)
     if matches.count == 1 {
         let element = elements[matches[0]]
@@ -1877,6 +1881,10 @@ private func decideStages(
                 )
                 switch looked.actions.first {
                 case .clickPoint?:
+                    #if os(Linux)
+                    // Unless the very words are there to be read.
+                    if looked.vision?.raw.hasPrefix("text: ") == true { return looked }
+                    #endif
                     looked.needsConfirmation = true
                     return looked
                 case .click?:
@@ -1934,12 +1942,19 @@ func routeTurn(
 
     switch route {
     case .click:
-        let primaryDecision: ModelDecision?
+        var primaryDecision: ModelDecision?
         if skipElementDecide {
             primaryDecision = nil
         } else {
             primaryDecision = try decideElement(model, args: args, elements: modelElements, timings: &timings)
         }
+        #if os(Linux)
+        if let index = primaryDecision?.index, index < elements.count, (primaryDecision?.p ?? 0) >= args.threshold,
+            try !isBorneOut(elements[index], task: args.task, model: model) {
+            noteAppend(&note, "model stage: \(elements[index].label) is not what was asked for")
+            primaryDecision?.index = nil
+        }
+        #endif
         if primaryDecision == nil || primaryDecision?.index == nil || (primaryDecision?.p ?? 0) < args.threshold,
             let found = try overflowPick(model, args: args, note: &note, timings: &timings) {
             let (x, y) = found.element.center

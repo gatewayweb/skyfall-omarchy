@@ -73,7 +73,7 @@ private func mentions(_ goal: String, _ cues: [String]) -> Bool {
     return cues.contains { padded.contains(" \($0) ") }
 }
 
-private func sameWord(_ a: String, _ b: String) -> Bool {
+func sameWord(_ a: String, _ b: String) -> Bool {
     if a == b { return true }
     // "receipts" / "receipt", "reminder" / "reminders"
     return min(a.count, b.count) >= 4 && (a.hasPrefix(b) || b.hasPrefix(a))
@@ -209,7 +209,7 @@ private let undoingVerbs: Set<String> = [
 /// A command that ends or removes something the request does not mention.
 /// With "issue" as the only word left to cover, "Close issue" fits best.
 /// Risky ones are left to the confirmation: "get rid of this note" is Delete.
-private func undoesSomething(_ element: Element, unasked goal: String) -> Bool {
+func undoesSomething(_ element: Element, unasked goal: String) -> Bool {
     guard ["AXButton", "AXMenuItem"].contains(element.role), !isHighRisk(element), let verb = words(element.label).first,
         undoingVerbs.contains(verb)
     else { return false }
@@ -469,6 +469,10 @@ public func planNextStep(
     let open = parts.enumerated().filter { index, part in
         if let combo = keyRequest(part) { return !hasPressed(combo, asOf: index) }
         if windowCommand(part) != nil { return !hasMoved(asOf: index) }
+        #if os(Linux)
+        if let wanted = setting(part), isSet(wanted, done: done) { return false }
+        if isChosen(part, in: elements, done: done) { return false }
+        #endif
         guard let wanted = switchRequest(part) else {
             // "Start Test" shares a word with "End Test". When a later
             // request names a button on screen, look for its own click.
@@ -539,6 +543,11 @@ public func planNextStep(
         }
         // No control has to be found for a key.
         if let combo = keyRequest(part) { return PlannedStep(step: .press(combo)) }
+        #if os(Linux)
+        if let wanted = setting(part), let step = settingStep(wanted, in: elements, done: done) {
+            return PlannedStep(step: step)
+        }
+        #endif
         let wanted = switchRequest(part)
         if let wanted, let element = switchNamed(wanted, in: elements, done: done, appName: appName) {
             // One click is all it gets: if that did not switch it, another
@@ -607,6 +616,10 @@ public func planNextStep(
             guard let index = pick.index, index < offered.count, pick.p >= threshold else { continue }
             let element = offered[index]
             if isUncalledFor(element, p: pick.p, for: part) { continue }
+            #if os(Linux)
+            // Against the words that were said, not a shorter way to put them.
+            if try !isBorneOut(element, task: part, model: model) { continue }
+            #endif
             if let wanted, isSwitch(element) {
                 if isNegated(element, for: wanted) { continue }
                 // Already as asked: that part is done.

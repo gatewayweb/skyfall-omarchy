@@ -1,0 +1,32 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>Town library</title>
+<style>body{font:15px serif;margin:20px 40px;color:#1d2a35;background:#f6f3ea}nav a{margin-right:14px}
+label{display:block;margin:7px 0}li{margin:9px 0}td,th{border:1px solid #bbb;padding:6px 12px}.far{height:1700px}</style>
+<body><nav></nav><main></main><script src=/page.js></script><script>
+const pages = {
+books: `<h2>Books</h2><input type=search aria-label="Find a book" placeholder="Title or author" data-k=search> <button data-c=search>Go</button>
+  <label><input type=checkbox data-k=audio> Audiobooks only</label>
+  <label>Order <select data-k=order><option>Newest<option>Title<option>Author</select></label>
+  <p>5 books found</p><ul>${['Dune','The Hobbit','Emma','Dracula','Middlemarch'].map(b => `<li>${b} <button aria-label="Borrow ${b}" data-c="borrow ${b}">Borrow</button>`).join('')}</ul>
+  <button data-c=previous disabled>Previous page</button> <button data-c=next>Next page</button>
+  <p>Tote bag, $9 <button data-c=buy>Buy now</button></p>`,
+account: `<h2>Account</h2><label>Phone number <input data-k=phone value="555 0100"></label><label>City <input data-k=city></label>
+  <fieldset><legend>Plan</legend><label><input type=radio name=p data-k=plan value=monthly checked> Monthly</label>
+  <label><input type=radio name=p data-k=plan value=yearly> Yearly</label></fieldset>
+  <label><input type=checkbox checked data-k=reminders> Reminders by e-mail</label>
+  <button data-c=save>Save changes</button> <button data-c="sign out">Sign out</button> <button data-c="cancel membership">Cancel membership</button>`,
+events: `<h2>Events</h2><table><tr><th>Date<th>What</tr><tr><td>3 May<td><a href=/poetry>Poetry evening</a></tr>
+  <tr><td>9 May<td><a href=/chess>Chess for beginners</a></tr></table><div class=far></div><p>No more events.</p>`,
+map: `<h2>Map</h2><canvas id=c width=860 height=400 style="background:#dfe8d8"></canvas>`,
+poetry: `<!----><h2>Poetry evening</h2><p>Doors open at 19:30.</p>`, chess: `<!----><h2>Chess for beginners</h2>`,
+}
+show('Town library', pages)
+const c = document.getElementById('c')
+if (c) {
+  const x = c.getContext('2d')
+  x.fillStyle = '#e0a100'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 15 : 36, a = Math.PI * (i / 5 - .5); x.lineTo(640 + r * Math.cos(a), 110 + r * Math.sin(a)) } x.fill()
+  x.fillStyle = '#7a3b2e'; x.fillRect(170, 250, 60, 45); x.beginPath(); x.moveTo(160, 252); x.lineTo(200, 215); x.lineTo(240, 252); x.fill(); x.fillStyle = '#f6f3ea'; x.fillRect(192, 268, 16, 27)
+  x.fillStyle = '#2b5fa8'; x.beginPath(); x.arc(400, 170, 24, Math.PI, 0); x.lineTo(430, 205); x.lineTo(370, 205); x.fill(); x.beginPath(); x.arc(400, 211, 8, 0, 7); x.fill()
+  x.fillStyle = '#fff'; x.fillRect(660, 330, 130, 44); x.strokeRect(660, 330, 130, 44); x.fillStyle = '#111'; x.font = '20px sans-serif'; x.fillText('Zoom in', 688, 359)
+  watch(c, [['star', 640, 110], ['house', 200, 255], ['bell', 400, 190]], ['zoom', 660, 790, 330, 374])
+}
+</script></body></html>

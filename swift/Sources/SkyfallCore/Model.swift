@@ -106,6 +106,9 @@ public protocol Model: AnyObject {
     /// Score every selected element id plus `none`; `shortlist` restricts the
     /// candidates to the `n` elements whose labels share the most words with
     /// the task (ties: tree order).
+    /// True for a model that was not trained to say when nothing on the screen
+    /// fits: what it picks gets a second look.
+    var needsSecondLook: Bool { get }
     func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision
     /// Vision grounding: the normalized 0–1000 grid point for `target`.
     func ground(image: URL, target: String) throws -> GroundPoint
@@ -154,6 +157,8 @@ extension Model {
     public func prepareShuffled(_ elements: [ModelElement]) throws -> Double {
         throw SkyfallError("prepareShuffled is unsupported by \(name)")
     }
+    public var needsSecondLook: Bool { false }
+
     public func decideShuffled(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision {
         throw SkyfallError("decideShuffled is unsupported by \(name)")
     }

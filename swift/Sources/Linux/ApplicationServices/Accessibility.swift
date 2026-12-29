@@ -179,7 +179,6 @@ enum Applications {
     private final class Cache: @unchecked Sendable {
         let lock = NSLock()
         var buses: [pid_t: String] = [:]
-        var enabled = false
         var latest: [pid_t: WindowReading] = [:]
     }
 
@@ -189,22 +188,14 @@ enum Applications {
     /// dialog in front, what is under the pointer.
     private static let freshMs: Double = 150
 
-    static func enable() {
-        cache.lock.lock()
-        let first = !cache.enabled
-        cache.enabled = true
-        cache.lock.unlock()
-        if first { A11y.setEnabled(true) }
-    }
-
     /// The bus name of a process. A sandboxed application's pid on the bus can
     /// be that of a helper, so a parent counts too.
     static func bus(pid: pid_t) -> String? {
-        enable()
         cache.lock.lock()
         let known = cache.buses[pid]
         cache.lock.unlock()
         if let known { return known }
+        A11y.hold()
         let apps = A11y.apps()
         guard let app = apps.first(where: { $0.pid == pid }) ?? apps.first(where: { parent(of: $0.pid) == pid })
         else { return nil }
@@ -250,7 +241,7 @@ enum Applications {
         ChangeWatch.shared.keepAwake()
         let middle = CGPoint(x: window.frame.midX, y: window.frame.midY)
         let scale = Hyprland.outputs().first { $0.frame.contains(middle) }?.scale ?? 1
-        let nodes = logical(read.nodes, scale: scale, window: window.frame.size)
+        let nodes = withoutDoubles(logical(read.nodes, scale: scale, window: window.frame.size))
         let reading = WindowReading(
             pid: pid, nodes: nodes, origin: origin(of: nodes[0].frame, in: window), isPartial: read.isPartial
         )
@@ -274,6 +265,24 @@ enum Applications {
             return score
         }
         return windows.max { score($0) < score($1) }
+    }
+
+    /// A cell of a table takes its name from what is in it. When that is one
+    /// button or link of the same name, the cell is only a box around it:
+    /// "Price" would be there twice, and nobody could say which was meant.
+    static func withoutDoubles(_ nodes: [A11yNode]) -> [A11yNode] {
+        var result = nodes
+        for index in nodes.indices where AXRoles.isControl(nodes[index].role) && !nodes[index].name.isEmpty {
+            var around = nodes[index].parent
+            for _ in 0..<3 where around > 0 {
+                if AXRoles.isCell(nodes[around].role), nodes[around].name == nodes[index].name {
+                    result[around].role = AXRoles.section
+                    result[around].name = ""
+                }
+                around = nodes[around].parent
+            }
+        }
+        return result
     }
 
     /// Every frame in logical pixels. Chromium says where its toolbar is in

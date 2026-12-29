@@ -8,6 +8,12 @@ import LinuxDesktop
 enum AXRoles {
     static let dropdown: UInt32 = 11, password: UInt32 = 40, menuBar: UInt32 = 34, menuItem: UInt32 = 35
 
+    static let section: UInt32 = 85
+
+    static func isCell(_ role: UInt32) -> Bool { [10, 47, 56, 57, 58].contains(role) }
+    /// Something in a cell that is pressed or filled in for itself.
+    static func isControl(_ role: UInt32) -> Bool { [7, 11, 12, 43, 44, 62, 79, 88, 129, 130].contains(role) }
+
     private static let names: [UInt32: String] = [
         2: "AXGroup", 5: "AXGroup", 6: "AXGroup", 7: "AXCheckBox", 8: "AXMenuItem", 9: "AXWindow", 10: "AXButton",
         11: "AXPopUpButton", 12: "AXTextField", 13: "AXButton", 14: "AXWindow", 15: "AXSlider", 16: "AXWindow",

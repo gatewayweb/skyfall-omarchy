@@ -95,6 +95,29 @@ int sf_a11y_set_enabled(int enabled) {
     return r < 0 ? r : before;
 }
 
+int sf_a11y_hold(void) {
+    static pthread_mutex_t hold_lock = PTHREAD_MUTEX_INITIALIZER;
+    static sd_bus *held;
+    pthread_mutex_lock(&hold_lock);
+    int r = 0;
+    // Nothing is sent here but the end of the connection.
+    while (held && (r = sd_bus_process(held, NULL)) > 0) {}
+    if (held && (r < 0 || sd_bus_is_open(held) <= 0)) {
+        sd_bus_close_unref(held);
+        held = NULL;
+    }
+    if (!held) {
+        r = open_a11y_bus(&held);
+        if (r < 0) held = NULL;
+        // Something that hardly ever happens, so that nothing is reported.
+        else r = sd_bus_call_method(held, REGISTRY, "/org/a11y/atspi/registry", REGISTRY, "RegisterEvent", NULL, NULL,
+                                    "sass", "object:announcement", 0, "");
+    }
+    int set = sf_a11y_set_enabled(1);
+    pthread_mutex_unlock(&hold_lock);
+    return r < 0 ? r : set < 0 ? set : 0;
+}
+
 int sf_a11y_apps(sf_app *out, int capacity) {
     pthread_mutex_lock(&bus_lock);
     sd_bus *bus = bus_locked();

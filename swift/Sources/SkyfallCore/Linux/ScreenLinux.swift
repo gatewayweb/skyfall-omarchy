@@ -2,6 +2,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Synchronization
 import LinuxDesktop
 
 // ---------------------------------------------------------------------------
@@ -133,11 +134,32 @@ private let recognitionLanguages: String = {
 
 private func recognizeLines(_ image: Data) -> [ScreenLine] {
     guard !recognitionLanguages.isEmpty else { return [] }
-    // 11 looks for text anywhere rather than for columns of a page.
-    let table = HostCommand.run(
-        ["tesseract", "stdin", "stdout", "-l", recognitionLanguages, "--psm", "11", "tsv"], input: image
-    )
-    return table.map(linesFromTable) ?? []
+    // 11 looks for text anywhere rather than for columns of a page, but leaves
+    // out light words on a dark button. 3 finds those. They run side by side.
+    let ways = ["11", "3"]
+    let found = Mutex<[Int: [ScreenLine]]>([:])
+    DispatchQueue.concurrentPerform(iterations: ways.count) { way in
+        let table = HostCommand.run(
+            ["tesseract", "stdin", "stdout", "-l", recognitionLanguages, "--psm", ways[way], "tsv"], input: image
+        )
+        guard let lines = table.map(linesFromTable) else { return }
+        found.withLock { $0[way] = lines }
+    }
+    let lines = found.withLock { together($0[0] ?? [], $0[1] ?? []) }
+    Trace.note("read on the screen: " + lines.map(\.text).joined(separator: " | "))
+    return lines
+}
+
+/// Both readings of one picture: what only the second one has is added.
+func together(_ first: [ScreenLine], _ second: [ScreenLine]) -> [ScreenLine] {
+    first + second.filter { line in
+        !first.contains { known in
+            let shared = known.frame.intersection(line.frame)
+            return !shared.isNull && shared.width * shared.height > 0.3 * min(
+                known.frame.width * known.frame.height, line.frame.width * line.frame.height
+            )
+        }
+    }
 }
 
 /// Tesseract gives a row for each word. Words of one line can be far apart, as
