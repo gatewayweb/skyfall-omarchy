@@ -50,6 +50,8 @@ void sf_a11y_tree_free(sf_tree *tree);
 /// 1 on success, 0 when refused, negative errno otherwise.
 int sf_a11y_do_action(const char *bus, const char *path, int index);
 int sf_a11y_grab_focus(const char *bus, const char *path);
+/// Scroll whatever it is in until it shows.
+int sf_a11y_scroll_to(const char *bus, const char *path);
 int sf_a11y_set_text(const char *bus, const char *path, const char *text);
 int sf_a11y_select(const char *bus, const char *path, int start, int end);
 /// The object's text from `start`, at most `max` characters; free() it.

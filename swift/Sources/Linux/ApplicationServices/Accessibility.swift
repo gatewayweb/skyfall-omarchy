@@ -67,6 +67,7 @@ public let kAXFocusedUIElementAttribute = "AXFocusedUIElement"
 public let kAXSelectedTextAttribute = "AXSelectedText"
 public let kAXSelectedTextRangeAttribute = "AXSelectedTextRange"
 public let kAXPressAction = "AXPress"
+public let kAXScrollToVisibleAction = "AXScrollToVisible"
 
 public enum AXError: Int32, Sendable {
     case success = 0, failure = -25200, illegalArgument = -25201, invalidUIElement = -25202
@@ -434,8 +435,11 @@ public final class AXUIElement: Hashable, @unchecked Sendable {
         case "AXMinimized": return NSNumber(value: node.states.contains(.iconified))
         case "AXPosition": return window.frame(index).map { AXValue(.point($0.origin)) }
         case "AXSize":
-            guard let frame = window.frame(index), node.states.contains(.showing) || node.role == AXRoles.menuItem else { return nil }
-            return AXValue(.size(node.states.contains(.showing) ? frame.size : .zero))
+            guard let frame = window.frame(index) else { return nil }
+            if node.states.contains(.showing) { return AXValue(.size(frame.size)) }
+            // Further down the page.
+            if node.states.contains(.visible), window.isInPage(index) { return AXValue(.size(frame.size)) }
+            return node.role == AXRoles.menuItem ? AXValue(.size(.zero)) : nil
         case "AXChildren": return window.children[index].map { AXUIElement(window, $0) } as [Any]
         case "AXVisibleRows":
             let rows = window.children[index].filter { AXRoles.isRow(window.nodes[$0].role) }
@@ -494,8 +498,20 @@ public func AXUIElementCopyActionNames(_ element: AXUIElement, _ names: UnsafeMu
 }
 
 public func AXUIElementPerformAction(_ element: AXUIElement, _ action: CFString) -> AXError {
+    if action == kAXScrollToVisibleAction, let node = element.node {
+        return A11y.scrollTo(bus: node.bus, path: node.path) ? .success : .cannotComplete
+    }
     guard action == kAXPressAction, let node = element.node, AXRoles.canPress(node) else { return .actionUnsupported }
     return A11y.press(bus: node.bus, path: node.path) ? .success : .cannotComplete
+}
+
+/// Where an element is now, read again: a page has just been scrolled.
+public func AXUIElementCurrentFrame(_ element: AXUIElement) -> CGRect? {
+    guard let window = Applications.window(pid: element.pid, fresh: true),
+        let index = window.nodes.indices.first(where: { AXUIElement(window, $0) == element }),
+        window.nodes[index].states.contains(.showing)
+    else { return nil }
+    return window.frame(index)
 }
 
 /// Only the focus can be set. Text goes in through the keyboard: a web page

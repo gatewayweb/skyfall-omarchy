@@ -3658,7 +3658,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 active, generation: generation, probe: probe,
                 notificationsBefore: beforeCount, postedAt: postedAt,
                 betweenKeys: isCharacterKey(action) && isCharacterKey(nextAction),
-                pagePid: pagePid
+                scrolled: isScroll(action), pagePid: pagePid
             )
             switch settle {
             case .interrupted(let ackMs):
@@ -3758,9 +3758,15 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// whose next page is waited for, too.
     private func waitForSettle(
         _ active: ActiveRequest, generation: Int, probe: LiveScreenProbe,
-        notificationsBefore: Int, postedAt: Double, betweenKeys: Bool, pagePid: pid_t? = nil
+        notificationsBefore: Int, postedAt: Double, betweenKeys: Bool, scrolled: Bool = false, pagePid: pid_t? = nil
     ) async -> LiveSettleOutcome {
-        let silentDeadline = postedAt + (betweenKeys ? min(120, settleTimeoutMs) : settleTimeoutMs)
+        var silentMs = settleTimeoutMs
+        if betweenKeys { silentMs = min(120, silentMs) }
+        #if os(Linux)
+            // Browsers do not report that they scroll; the trees are compared.
+            if scrolled { silentMs = min(300, silentMs) }
+        #endif
+        let silentDeadline = postedAt + silentMs
         let pollMs = max(1, settlePollMs)
         let loadTimeoutMs = pagePid == nil ? pageLoadTimeoutMs : max(pageLoadTimeoutMs, agentPageLoadTimeoutMs)
         /// Whether to go on waiting for a page.
@@ -4003,7 +4009,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     }
 
     private func performStep(
-        _ action: PlannedAction, active: ActiveRequest, generation: Int
+        _ planned: PlannedAction, active: ActiveRequest, generation: Int
     ) async -> LivePostResult {
         let input = liveInput()
         // A step takes a moment, and the person may stop or take over in it.
@@ -4014,6 +4020,11 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         }
         let pid = active.withLock { $0.expectedPid }
         let liveAX = screenProbeOverride == nil && pid > 0
+        #if os(Linux)
+            let action = liveAX ? AXActions.broughtIntoView(planned, pid: pid_t(pid)) : planned
+        #else
+            let action = planned
+        #endif
         if let refusal = protectedInputRefusal(action, pid: pid) {
             return LivePostResult(ok: false, message: refusal)
         }

@@ -88,11 +88,21 @@ private func appNamed(_ word: String) -> AppRef? {
     return app
 }
 
+/// "set the country to Norway", "choose Norway as the country": there "set"
+/// and "as" ask, too. In "set a timer" or "save as" they are part of the goal.
+private func settingWords(_ goal: [String]) -> Set<String> {
+    guard let first = goal.first else { return [] }
+    if ["set", "change"].contains(first), goal.dropFirst(2).contains("to") { return [first] }
+    if ["choose", "pick", "select"].contains(first), goal.dropFirst(2).contains("as") { return ["as"] }
+    return []
+}
+
 /// The goal's words no finished step accounts for.
 func uncoveredWords(goal: String, done: [String], appName: String?) -> [String] {
     let covered = done.flatMap(words) + words(appName ?? "")
+    let setting = settingWords(words(goal))
     return words(goal).filter { word in
-        !rankingStopWords.contains(word) && !askingWords.contains(word)
+        !rankingStopWords.contains(word) && !askingWords.contains(word) && !setting.contains(word)
             && !covered.contains { sameWord($0, word) }
     }
 }

@@ -31,9 +31,12 @@
 #define MAX_VALUE_CHARS 4000
 #define MAX_CHILDREN 400
 #define MAX_DEPTH 48
+// What a page has further down is read after the rest, for this long.
+#define FURTHER_DOWN_MS 250
 
 enum { ROLE_PASSWORD = 40, ROLE_TERMINAL = 60, ROLE_TEXT = 61, ROLE_ENTRY = 79, ROLE_COMBO = 11, ROLE_SPIN = 52 };
 #define STATE_SHOWING (1ULL << 25)
+#define STATE_VISIBLE (1ULL << 30)
 #define STATE_EDITABLE (1ULL << 7)
 
 static pthread_mutex_t bus_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -146,6 +149,9 @@ typedef struct {
     int pending, hidden, truncated, root_answered;
     chunk *strings;
     sd_bus *bus;
+    // Scrolled out of view, in the order they were found.
+    int *later;
+    int later_count, later_capacity;
 } walk;
 
 typedef struct {
@@ -239,19 +245,45 @@ static int on_role(sd_bus_message *m, void *data, sd_bus_error *e) {
     return 1;
 }
 
+static int in_page(const walk *w, int i) {
+    for (; i >= 0; i = w->nodes[i].parent) {
+        uint32_t role = w->nodes[i].role;
+        if (role == 82 || role == 95) return 1;
+    }
+    return 0;
+}
+
+static void read_node(walk *w, int i) {
+    ASK(w, i, on_name, PROPERTIES, "Get", "ss", ACCESSIBLE, "Name");
+    ASK(w, i, on_description, PROPERTIES, "Get", "ss", ACCESSIBLE, "Description");
+    ASK(w, i, on_interfaces, ACCESSIBLE, "GetInterfaces", "");
+    if (w->depth[i] < w->max_depth) ASK(w, i, on_children, ACCESSIBLE, "GetChildren", "");
+}
+
+static void read_later(walk *w, int i) {
+    if (w->later_count == w->later_capacity) {
+        int capacity = w->later_capacity ? w->later_capacity * 2 : 128;
+        int *later = realloc(w->later, (size_t)capacity * sizeof *later);
+        if (!later) return;
+        w->later = later;
+        w->later_capacity = capacity;
+    }
+    w->later[w->later_count++] = i;
+}
+
 static int on_state(sd_bus_message *m, void *data, sd_bus_error *e) {
     BEGIN;
     const uint32_t *words = NULL;
     size_t bytes = 0;
     if (sd_bus_message_read_array(m, 'u', (const void **)&words, &bytes) < 0 || bytes < 8) return 1;
     w->nodes[i].states = (uint64_t)words[0] | (uint64_t)words[1] << 32;
-    // What is scrolled away or on another tab is not on the screen, and
-    // nothing in it is: a long page costs only what can be seen of it.
-    if (i != 0 && !w->hidden && !(w->nodes[i].states & STATE_SHOWING)) return 1;
-    ASK(w, i, on_name, PROPERTIES, "Get", "ss", ACCESSIBLE, "Name");
-    ASK(w, i, on_description, PROPERTIES, "Get", "ss", ACCESSIBLE, "Description");
-    ASK(w, i, on_interfaces, ACCESSIBLE, "GetInterfaces", "");
-    if (w->depth[i] < w->max_depth) ASK(w, i, on_children, ACCESSIBLE, "GetChildren", "");
+    // What is on another tab is not on the screen, and nothing in it is. What
+    // is further down a page can still be asked for: that comes last.
+    if (i != 0 && !w->hidden && !(w->nodes[i].states & STATE_SHOWING)) {
+        if ((w->nodes[i].states & STATE_VISIBLE) && in_page(w, i)) read_later(w, i);
+        return 1;
+    }
+    read_node(w, i);
     return 1;
 }
 
@@ -353,12 +385,23 @@ sf_tree *sf_a11y_tree(const char *bus_name, const char *path, int max_nodes, int
     walk w = {.max_nodes = max_nodes, .max_depth = max_depth < MAX_DEPTH ? max_depth : MAX_DEPTH, .hidden = hidden, .bus = bus};
     uint64_t deadline = now_ms() + (uint64_t)budget_ms;
     add_node(&w, -1, bus_name, path);
-    while (w.pending > 0) {
+    int next = 0, is_later = 0;
+    while (w.pending > 0 || next < w.later_count) {
+        // The part on the screen is complete.
+        if (w.pending == 0) {
+            if (!is_later) {
+                uint64_t end = now_ms() + FURTHER_DOWN_MS;
+                if (end < deadline) deadline = end;
+                is_later = 1;
+            }
+            // In portions, so that the top of a very long page comes first.
+            for (int end = next + 64; next < end && next < w.later_count; next++) read_node(&w, w.later[next]);
+        }
         int r = sd_bus_process(bus, NULL);
         if (r < 0) break;
         uint64_t now = now_ms();
         if (now >= deadline) {
-            w.truncated = 1;
+            if (!is_later) w.truncated = 1;
             break;
         }
         if (r == 0 && sd_bus_wait(bus, (deadline - now) * 1000) < 0) break;
@@ -366,6 +409,7 @@ sf_tree *sf_a11y_tree(const char *bus_name, const char *path, int max_nodes, int
     sd_bus_close_unref(bus);
     pthread_mutex_unlock(&bus_lock);
     free(w.depth);
+    free(w.later);
     if (!w.root_answered) {
         free(w.nodes);
         free_strings(w.strings);
@@ -410,6 +454,10 @@ int sf_a11y_do_action(const char *bus_name, const char *path, int index) {
 
 int sf_a11y_grab_focus(const char *bus_name, const char *path) {
     CALL_BOOL(COMPONENT, "GrabFocus", "");
+}
+
+int sf_a11y_scroll_to(const char *bus_name, const char *path) {
+    CALL_BOOL(COMPONENT, "ScrollTo", "u", 6u);  // anywhere on the screen
 }
 
 int sf_a11y_set_text(const char *bus_name, const char *path, const char *text) {
