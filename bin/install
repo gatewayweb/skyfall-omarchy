@@ -69,7 +69,6 @@ fi
 if ((hotkeys)) && ! grep -qF -- "$mark" "$bindings" 2>/dev/null; then
   cp "$bindings" "$bindings.bak.$(date +%s)"
   cat >>"$bindings" <<LUA
-
 $mark
 o.bind("SUPER + CTRL + Y", "Skyfall", { panel = "$plugin_id" })
 o.bind("SUPER + CTRL + ALT + Y", "Stop Skyfall", os.getenv("HOME") .. "/.local/bin/skyfall stop")
