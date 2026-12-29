@@ -135,8 +135,9 @@ private let recognitionLanguages: String = {
 private func recognizeLines(_ image: Data) -> [ScreenLine] {
     guard !recognitionLanguages.isEmpty else { return [] }
     // 11 looks for text anywhere rather than for columns of a page, but leaves
-    // out light words on a dark button. 3 finds those. They run side by side.
-    let ways = ["11", "3"]
+    // out light words on a dark button. 12 and 3 each find some of those. They
+    // run side by side.
+    let ways = ["11", "12", "3"]
     let found = Mutex<[Int: [ScreenLine]]>([:])
     DispatchQueue.concurrentPerform(iterations: ways.count) { way in
         let table = HostCommand.run(
@@ -145,7 +146,7 @@ private func recognizeLines(_ image: Data) -> [ScreenLine] {
         guard let lines = table.map(linesFromTable) else { return }
         found.withLock { $0[way] = lines }
     }
-    let lines = found.withLock { together($0[0] ?? [], $0[1] ?? []) }
+    let lines = found.withLock { found in ways.indices.reduce([]) { together($0, found[$1] ?? []) } }
     Trace.note("read on the screen: " + lines.map(\.text).joined(separator: " | "))
     return lines
 }

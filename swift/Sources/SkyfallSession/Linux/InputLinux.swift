@@ -54,7 +54,8 @@ public final class CGEventPoster: InputPosting, @unchecked Sendable {
 
     private func move(to point: CGPoint) {
         Hyprland.moveCursor(to: point)
-        InputWatch.shared.moved(to: point)
+        // Between two monitors of different heights it is held at the edge.
+        InputWatch.shared.moved(to: Hyprland.cursor() ?? point)
         // Without it a page may not see that the pointer came.
         VirtualPointer.nudge()
     }
@@ -88,6 +89,10 @@ public final class CGEventPoster: InputPosting, @unchecked Sendable {
 
     /// What browsers and toolkits move for one notch, more or less.
     private static let notchHeight = 60.0
+}
+
+extension LiveInputController {
+    static func pointerPlace() -> CGPoint? { Hyprland.cursor() }
 }
 
 /// Notices that the person uses the mouse or the keyboard while Skyfall acts.

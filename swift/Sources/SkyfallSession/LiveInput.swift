@@ -593,7 +593,13 @@ public final class LiveInputController: @unchecked Sendable {
             poster.mouseMove(to: point)
             return goesOn()
         }
+        #if os(Linux)
+        // From where it is: the person moved it since, and on the way from the
+        // old place there may be no screen at all.
+        let from = Self.pointerPlace() ?? lock.withLock { lastMousePoint }
+        #else
         let from = lock.withLock { lastMousePoint }
+        #endif
         let distance = hypot(point.x - from.x, point.y - from.y)
         guard distance > 4 else {
             lock.withLock { lastMousePoint = point }
