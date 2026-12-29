@@ -104,11 +104,11 @@ let package = Package(
 // ---------------------------------------------------------------------------
 #if os(Linux)
     let macOnly: Set = [
-        "SkyfallApp", "SkyfallOnboarding", "SkyfallFixtureApp", "SkyfallL10n", "skyfall-voice-bench", "skyfall",
+        "SkyfallApp", "SkyfallOnboarding", "SkyfallFixtureApp", "SkyfallL10n", "skyfall-voice-bench",
         "SkyfallAppTests", "SkyfallOnboardingTests",
     ]
     package.targets.removeAll { macOnly.contains($0.name) }
-    package.products = [.executable(name: "skyfall", targets: ["SkyfallLinux"])]
+    package.products = [.executable(name: "skyfall", targets: ["skyfall"])]
     package.dependencies.removeAll {
         guard case .sourceControl(_, let location, _) = $0.kind else { return false }
         return location.contains("AppUpdater") || location.contains("swift-aec3")
@@ -122,14 +122,6 @@ let package = Package(
             linkerSettings: [.linkedLibrary("systemd"), .linkedLibrary("wayland-client")]
         ),
         .target(name: "LinuxDesktop", dependencies: ["CLinuxDesktop"], path: "Sources/Linux/LinuxDesktop"),
-        .executableTarget(
-            name: "SkyfallLinux",
-            dependencies: [
-                "SkyfallCore", "SkyfallSession", "SkyfallTaskBench",
-                .product(name: "ArgumentParser", package: "swift-argument-parser"),
-            ],
-            path: "Sources/Linux/SkyfallLinux"
-        ),
         .target(name: "CryptoKit", path: "Sources/Linux/CryptoKit"),
         .target(name: "AEC3", path: "Sources/Linux/AEC3"),
         .target(name: "CoreGraphics", dependencies: ["LinuxDesktop"], path: "Sources/Linux/CoreGraphics"),
@@ -157,8 +149,9 @@ let package = Package(
     ]
     for target in package.targets { target.exclude += replaced[target.name] ?? [] }
 
-    for target in package.targets where target.name.hasPrefix("Skyfall") {
+    for target in package.targets where target.name.lowercased().hasPrefix("skyfall") {
         target.dependencies.removeAll { if case .productItem("AEC3", _, _, _) = $0 { true } else { false } }
         target.dependencies += shims
+        if target.name == "skyfall" { target.dependencies.append("SkyfallSession") }
     }
 #endif

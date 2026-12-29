@@ -1,0 +1,17 @@
+#!/bin/bash
+# Measures the chosen models: `bin/bench tasks`, `bin/bench pointing`,
+# `bin/bench speed`. SKYFALL_PLANNER and SKYFALL_POINTER choose others:
+# `SKYFALL_PLANNER=gemma-4-e4b bin/bench tasks`.
+#
+# The simulated applications are those of a Mac, so entries with their names
+# take the place of the ones that are installed here.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export SKYFALL_MODEL_PATH=${SKYFALL_MODEL_PATH:-${XDG_DATA_HOME:-$HOME/.local/share}/skyfall/models}
+"$root/linux/test-apps" "$root/build/test-apps"
+# The graphics driver is found through the same variable as the applications.
+mkdir -p "$root/build/test-system"
+ln -sfn /usr/share/vulkan "$root/build/test-system/vulkan"
+export XDG_DATA_HOME=$root/build/test-apps XDG_DATA_DIRS=$root/build/test-system
+cd "$root"
+exec "${SKYFALL_BIN:-$root/build/skyfall}" bench "$@"

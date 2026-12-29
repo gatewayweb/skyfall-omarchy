@@ -66,15 +66,31 @@ final class LlamaServer: @unchecked Sendable {
         if let idleSeconds, idleSeconds > 0 { arguments += ["--sleep-idle-seconds", String(idleSeconds)] }
         // For trying things out, as in "--threads 4".
         arguments += (ProcessInfo.processInfo.environment["SKYFALL_LLAMA_ARGS"] ?? "").split(separator: " ").map(String.init)
-        // Ends with Skyfall, however that ends.
-        return HostCommand.isInstalled("setpriv") ? ["setpriv", "--pdeathsig", "TERM"] + arguments : arguments
+        // Ends with Skyfall, however that ends. TERM would let it first finish
+        // what it computes, for nobody, with all of the processor.
+        return HostCommand.isInstalled("setpriv") ? ["setpriv", "--pdeathsig", "KILL"] + arguments : arguments
     }
 
     var isRunning: Bool { process?.isRunning ?? false }
 
+    /// The files of servers whose Skyfall was killed: "llama-<pid>-<model>".
+    private func removeLeftovers() {
+        let folder = log.deletingLastPathComponent()
+        for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+            let parts = file.split(separator: "-")
+            guard parts.count > 2, parts[0] == "llama", let pid = Int32(parts[1]), kill(pid, 0) != 0, errno == ESRCH
+            else { continue }
+            let path = folder.appendingPathComponent(file).path
+            // Killed in the moment between starting it and tying it to itself.
+            if file.hasSuffix(".sock") { _ = HostCommand.run(["pkill", "-KILL", "-u", String(getuid()), "-f", "--host \(path)"]) }
+            unlink(path)
+        }
+    }
+
     /// Start it and wait until the model is loaded.
     func start() throws {
         guard !isRunning else { return }
+        removeLeftovers()
         unlink(socket)
         _ = FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600])
         let output = try FileHandle(forWritingTo: log)
@@ -143,18 +159,21 @@ final class LlamaServer: @unchecked Sendable {
                     while let end = pending.firstIndex(of: 0x0a) {
                         let line = String(decoding: pending[pending.startIndex..<end], as: UTF8.self)
                         pending = Data(pending[pending.index(after: end)...])
-                        if line.hasPrefix("data: "), let value = JSON.parseOptional(String(line.dropFirst(6))) { onEvent(value) }
+                        if line.hasPrefix("data: "), let value = serverJSON(String(line.dropFirst(6))) { onEvent(value) }
                     }
                 }
             }
         )
         guard response.status == 200 else {
-            let message = JSON.parseOptional(String(decoding: response.body, as: UTF8.self))?
+            let message = serverJSON(String(decoding: response.body, as: UTF8.self))?
                 .get("error")?.get("message")?.stringValue
             throw SkyfallError("llama-server: \(message ?? "status \(response.status)")")
         }
         if onEvent != nil { return .null }
-        return try JSON.parse(String(decoding: response.body, as: UTF8.self))
+        guard let reply = serverJSON(String(decoding: response.body, as: UTF8.self)) else {
+            throw SkyfallError("llama-server gave an answer that is no JSON")
+        }
+        return reply
     }
 
     deinit { stop() }
@@ -233,5 +252,22 @@ enum LocalHTTP {
         }
         return (status, chunked, length)
     }
+}
+
+/// A reply of the server. Tokens can begin with an accent that belongs to the
+/// letter before it, and `JSON` reads letters, not bytes: it would take the
+/// quotation mark and the accent for one of its own.
+func serverJSON(_ text: String) -> JSONValue? {
+    func value(_ any: Any) -> JSONValue {
+        if type(of: any) == Bool.self, let flag = any as? Bool { return .bool(flag) }
+        switch any {
+        case let text as String: return .string(text)
+        case let number as NSNumber: return .number(number.doubleValue)
+        case let list as [Any]: return .array(list.map(value))
+        case let object as [String: Any]: return .object(object.map { ($0.key, value($0.value)) })
+        default: return .null
+        }
+    }
+    return (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed)).map(value)
 }
 #endif

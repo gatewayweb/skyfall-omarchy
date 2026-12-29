@@ -71,6 +71,12 @@ int sf_pointer_scroll(int horizontal, int notches);
 /// A move of nothing: makes the window under the pointer look at it again.
 int sf_pointer_nudge(void);
 
+/* -- Sockets ------------------------------------------------------------ */
+
+/* The process at the other end of a Unix socket, as the kernel knows it.
+ * 0, or -1 when it cannot be told. */
+int sf_peer(int socket, int *pid, unsigned *uid);
+
 /// Someone used the mouse or the keyboard after `quiet_ms` without. What was
 /// posted through the virtual pointer or keyboard counts too.
 typedef void (*sf_activity_callback)(void *context);

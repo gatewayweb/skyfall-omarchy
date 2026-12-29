@@ -10,6 +10,9 @@ import SkyfallTaskBench
 
 @main
 struct Skyfall: AsyncParsableCommand {
+    #if os(Linux)
+    static let configuration = linuxConfiguration
+    #else
     static let configuration = CommandConfiguration(
         commandName: "skyfall",
         abstract: "Local-only screen agent (preview mode)",
@@ -17,8 +20,10 @@ struct Skyfall: AsyncParsableCommand {
             Doctor.self, Plan.self, AxDump.self, Act.self, Bench.self,
         ]
     )
+    #endif
 }
 
+#if os(macOS)
 // ---------------------------------------------------------------------------
 // skyfall doctor
 // ---------------------------------------------------------------------------
@@ -68,6 +73,7 @@ struct Plan: ParsableCommand {
         )
     }
 }
+#endif
 
 // ---------------------------------------------------------------------------
 // skyfall ax-dump

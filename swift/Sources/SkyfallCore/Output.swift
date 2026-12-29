@@ -8,7 +8,13 @@ import SkyfallLiteRT
 /// Resolve the model path relative to the repo root.
 public func resolvedPaths(model: URL? = nil) -> URL {
     if let model { return model }
+    #if os(Linux)
+    let choice = (try? ModelChoice.current()) ?? .standard
+    let planner = (try? choice.option(choice.planner)) ?? ModelCatalog.all[0]
+    return modelRoot().appendingPathComponent(planner.weights.name)
+    #else
     return repoRoot().appendingPathComponent(DEFAULT_LITERT_MODEL)
+    #endif
 }
 
 public func loadTasks(task: String?, tasksFile: URL?) throws -> [String] {

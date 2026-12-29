@@ -1,0 +1,80 @@
+#!/bin/bash
+# Runs a command in a Hyprland session nobody sees: linux/headless <command>…
+#
+# It has a home folder, a D-Bus and a runtime folder of its own, so nothing in
+# it reaches the windows, the browser profile or the settings of the person
+# who runs it. SKYFALL_HEADLESS_HOME keeps the home folder between runs.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+models=${SKYFALL_MODEL_PATH:-${XDG_DATA_HOME:-$HOME/.local/share}/skyfall/models}
+
+place=$(mktemp -d /tmp/skyfall-XXXXXX)
+session=
+finish() {
+  [[ -n $session ]] && kill -- "-$session" 2>/dev/null
+  sleep 0.3
+  [[ -n $session ]] && kill -9 -- "-$session" 2>/dev/null
+  # Something may still have been writing.
+  for _ in 1 2 3; do rm -rf "$place" 2>/dev/null; [[ -e $place ]] || break; sleep 0.2; done
+}
+trap finish EXIT
+mkdir -m 700 "$place/run"
+home=${SKYFALL_HEADLESS_HOME:-$place/home}
+mkdir -p "$home/.config" "$home/.local/share" "$home/.cache" "$home/Downloads" "$home/Documents" "$place/bin"
+
+# uwsm hands applications to the real session's systemd.
+cat >"$place/bin/uwsm-app" <<'END'
+#!/bin/bash
+while [[ ${1:-} == -* && $1 != -- ]]; do shift; done
+[[ ${1:-} == -- ]] && shift
+if [[ ${1:-} == *.desktop ]]; then exec setsid gtk-launch "${1%.desktop}"; fi
+exec setsid "$@"
+END
+chmod +x "$place/bin/uwsm-app"
+
+cat >"$place/hyprland.lua" <<'END'
+hl.monitor({ output = "", mode = "1440x900@60", position = "0x0", scale = 1 })
+hl.config({
+  animations = { enabled = false },
+  misc = { disable_hyprland_logo = true, disable_splash_rendering = true, disable_autoreload = true },
+  ecosystem = { no_update_news = true, no_donation_nag = true },
+})
+END
+
+# Hyprland has no way to run without a screen, so it runs in a labwc that has.
+# (sway's version of the protocol for windows is too old for it.)
+if ! command -v labwc >/dev/null; then echo "labwc is needed: omarchy pkg add labwc" >&2; exit 1; fi
+
+cat >"$place/start" <<'END'
+#!/bin/bash
+sockets() { ls "$XDG_RUNTIME_DIR" | grep '^wayland-[0-9]*$' || true; }
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 \
+  labwc --config-dir "$PLACE" >"$PLACE/labwc.log" 2>&1 &
+for _ in $(seq 100); do outer=$(sockets | head -1); [[ -n $outer ]] && break; sleep 0.05; done
+[[ -n $outer ]] || { tail -20 "$PLACE/labwc.log" >&2; exit 1; }
+WAYLAND_DISPLAY=$outer Hyprland --config "$PLACE/hyprland.lua" >"$PLACE/hyprland.log" 2>&1 &
+for _ in $(seq 100); do
+  signature=$(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
+  inner=$(sockets | grep -vx "$outer" | head -1)
+  [[ -n $signature && -n $inner && -S $XDG_RUNTIME_DIR/hypr/$signature/.socket.sock ]] && break
+  sleep 0.05
+done
+export HYPRLAND_INSTANCE_SIGNATURE=$signature WAYLAND_DISPLAY=$inner
+if ! hyprctl monitors >/dev/null 2>&1; then tail -20 "$PLACE/hyprland.log" >&2; exit 1; fi
+"$@"
+echo $? >"$PLACE/status"
+END
+chmod +x "$place/start"
+
+command=("$@")
+[[ $# -gt 0 ]] || command=(bash)
+setsid env -i PLACE="$place" HOME="$home" USER="$USER" LANG="${LANG:-C.UTF-8}" SHELL=/bin/bash \
+  PATH="$place/bin:$root/build:$PATH" XDG_RUNTIME_DIR="$place/run" XDG_SESSION_TYPE=wayland \
+  XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_CRASHREPORTER=1 \
+  SKYFALL_MODEL_PATH="$models" SKYFALL_KEYMAP="$root/linux/keymap.json" QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland \
+  OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" ${SKYFALL_PLANNER:+SKYFALL_PLANNER="$SKYFALL_PLANNER"} \
+  ${SKYFALL_POINTER:+SKYFALL_POINTER="$SKYFALL_POINTER"} ${LD_LIBRARY_PATH:+LD_LIBRARY_PATH="$LD_LIBRARY_PATH"} \
+  dbus-run-session -- "$place/start" "${command[@]}" &
+session=$!
+wait "$session" || true
+exit "$(cat "$place/status" 2>/dev/null || echo 1)"

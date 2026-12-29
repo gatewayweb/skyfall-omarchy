@@ -1,3 +1,4 @@
+import CLinuxDesktop
 import Foundation
 
 #if canImport(Glibc)
@@ -251,6 +252,13 @@ public enum UnixSocket {
             return nil
         }
         return descriptor
+    }
+
+    /// Who is at the other end.
+    public static func peer(_ descriptor: Int32) -> (pid: pid_t, uid: uid_t)? {
+        var pid: Int32 = 0
+        var uid: UInt32 = 0
+        return sf_peer(descriptor, &pid, &uid) == 0 ? (pid, uid) : nil
     }
 
     public static func write(_ descriptor: Int32, _ data: Data) -> Bool {

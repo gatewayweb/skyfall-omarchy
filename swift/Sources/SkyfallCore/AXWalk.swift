@@ -271,6 +271,9 @@ func rowElement(_ row: AXUIElement) -> RawElement? {
 
 /// The elements of a CFArray as CFTypeRefs (empty when not an array).
 func cfArrayElements(_ value: CFTypeRef) -> [CFTypeRef] {
+    #if os(Linux)
+    return value as? [CFTypeRef] ?? []
+    #else
     guard CFGetTypeID(value) == CFArrayGetTypeID() else { return [] }
     let array = value as! CFArray
     var out: [CFTypeRef] = []
@@ -278,6 +281,7 @@ func cfArrayElements(_ value: CFTypeRef) -> [CFTypeRef] {
         out.append(unsafeBitCast(CFArrayGetValueAtIndex(array, index), to: CFTypeRef.self))
     }
     return out
+    #endif
 }
 
 /// Cast a CF value to an AXUIElement when it really is one.
