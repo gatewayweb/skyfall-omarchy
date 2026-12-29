@@ -110,6 +110,7 @@ public enum KeyCodes {
     }
 }
 
+#if os(macOS)
 /// The real poster: every event uses Skyfall's own `CGEventSource` and the
 /// fixed `SKYFALL_EVENT_TAG` user-data value.
 public final class CGEventPoster: InputPosting, @unchecked Sendable {
@@ -265,6 +266,8 @@ extension String {
     }
 }
 
+#endif
+
 // MARK: - Event tap
 
 /// One event observed by the listen-only event tap.
@@ -298,6 +301,7 @@ public struct TapEvent: Sendable {
         self.timestampMs = timestampMs ?? LiveClock.nowMs()
     }
 
+    #if os(macOS)
     /// An event as macOS delivered it.
     public init(_ event: CGEvent, type: CGEventType) {
         let isKey = [.keyDown, .keyUp, .flagsChanged].contains(type)
@@ -317,6 +321,7 @@ public struct TapEvent: Sendable {
             movedPt = distance > 0 ? distance : nil
         }
     }
+    #endif
 
     /// True when the event was posted by Skyfall itself.
     public var isSkyfallEvent: Bool { userData == SKYFALL_EVENT_TAG }
@@ -353,6 +358,7 @@ public protocol EventTapInstalling: AnyObject, Sendable {
     var isInstalled: Bool { get }
 }
 
+#if os(macOS)
 /// Listen-only CGEventTap at the session event layer.
 public final class CGEventTapMonitor: EventTapInstalling, @unchecked Sendable {
     private let lock = NSLock()
@@ -440,6 +446,8 @@ public final class CGEventTapMonitor: EventTapInstalling, @unchecked Sendable {
         lock.withLock { handler }?(TapEvent(event, type: type))
     }
 }
+
+#endif
 
 /// Test seam: an in-memory event tap the test fires events into.
 public final class InjectedEventTap: EventTapInstalling, @unchecked Sendable {

@@ -438,9 +438,15 @@ public func modelRoot() -> URL {
        !override.isEmpty {
         return URL(fileURLWithPath: override, isDirectory: true)
     }
+    #if os(Linux)
+    let data = ProcessInfo.processInfo.environment["XDG_DATA_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+        ?? NSHomeDirectory() + "/.local/share"
+    return URL(fileURLWithPath: data).appendingPathComponent("skyfall/models", isDirectory: true)
+    #else
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
     return support.appendingPathComponent("Skyfall/models", isDirectory: true)
+    #endif
 }
 
 /// The file name of the model (Gemma 4 E2B fine-tuned for Skyfall) inside the model root.
@@ -450,7 +456,12 @@ public let DEFAULT_LITERT_MODEL = "models/\(LITERT_MODEL_FILENAME)"
 /// Spawn the in-process FFI backend. `litertLib`/`dispatchDir` override the
 /// dylib and dispatch library locations.
 public func spawnModel(model: URL, litertLib: URL?, dispatchDir: URL?) throws -> any Model {
-    try FfiModel(model: model, libOverride: litertLib, dispatchOverride: dispatchDir)
+    #if os(Linux)
+    // Which file it is comes from the choice, not from the caller.
+    return try LlamaModel(choice: .current(), root: modelRoot())
+    #else
+    return try FfiModel(model: model, libOverride: litertLib, dispatchOverride: dispatchDir)
+    #endif
 }
 
 // ---------------------------------------------------------------------------

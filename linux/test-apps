@@ -1,0 +1,32 @@
+#!/bin/bash
+# Desktop entries with the names of the apps on a Mac, for the tests that open
+# them: linux/test-apps <directory>
+set -euo pipefail
+directory=$1/applications
+mkdir -p "$directory"
+
+entry() { # id, name, further lines…
+  { printf '[Desktop Entry]\nType=Application\nExec=true\nName=%s\n' "$2"; printf '%s\n' "${@:3}"; } >"$directory/$1.desktop"
+}
+
+entry com.apple.Safari Safari
+entry com.google.Chrome "Google Chrome"
+entry com.apple.mail Mail "Name[ko]=메일" "Name[zh]=邮件"
+entry com.apple.finder Finder
+entry com.apple.Terminal Terminal "Name[ko]=터미널" "Name[zh]=终端"
+entry com.apple.calculator Calculator "Name[ko]=계산기" "Name[zh]=计算器" "Name[es]=Calculadora" "Name[pl]=Kalkulator" "Name[fr]=Calculatrice"
+entry com.apple.Notes Notes "Name[ko]=메모" "Name[zh]=备忘录" "Name[es]=Notas" "Name[pl]=Notatki"
+entry com.apple.iCal Calendar "Name[ko]=캘린더" "Name[zh]=日历" "Name[es]=Calendario" "Name[pl]=Kalendarz" "Name[fr]=Calendrier"
+entry com.apple.reminders Reminders "Name[ko]=미리 알림" "Name[zh]=提醒事项" "Name[es]=Recordatorios" "Name[pl]=Przypomnienia" "Name[fr]=Rappels"
+entry com.apple.MobileSMS Messages "Name[ko]=메시지" "Name[zh]=信息" "Name[es]=Mensajes" "Name[pl]=Wiadomości"
+entry com.apple.Music Music "Name[ko]=음악" "Name[zh]=音乐" "Name[es]=Música" "Name[pl]=Muzyka" "Name[fr]=Musique"
+entry com.apple.Maps Maps "Name[ko]=지도" "Name[zh]=地图" "Name[es]=Mapas" "Name[pl]=Mapy" "Name[fr]=Plans"
+entry com.apple.weather Weather "Name[ko]=날씨" "Name[zh]=天气" "Name[es]=Tiempo" "Name[pl]=Pogoda" "Name[fr]=Météo"
+entry com.apple.Photos Photos "Name[ko]=사진" "Name[zh]=照片" "Name[es]=Fotos" "Name[pl]=Zdjęcia"
+entry com.apple.TextEdit TextEdit
+entry com.apple.Preview Preview "Name[ko]=미리보기" "Name[zh]=预览" "Name[pl]=Podgląd" "Name[fr]=Aperçu"
+entry com.apple.news News
+entry com.apple.AppStore "App Store"
+entry com.apple.systempreferences "System Settings" "Name[ko]=시스템 설정" "Name[zh]=系统设置" "Name[es]=Ajustes del Sistema" "Name[pl]=Ustawienia systemowe" "Name[fr]=Réglages Système"
+entry com.apple.ActivityMonitor "Activity Monitor" "Name[ko]=활성 상태 보기" "Name[zh]=活动监视器" "Name[es]=Monitor de Actividad" "Name[pl]=Monitor aktywności" "Name[fr]=Moniteur d’activité"
+entry com.apple.ScreenContinuity "iPhone Mirroring" "Name[ko]=iPhone 미러링"

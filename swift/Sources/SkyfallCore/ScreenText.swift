@@ -1,7 +1,9 @@
 import CoreGraphics
 import Foundation
+#if os(macOS)
 import ImageIO
 import Vision
+#endif
 
 // ---------------------------------------------------------------------------
 // ScreenText — controls whose words are on screen but not in the tree
@@ -53,6 +55,7 @@ private final class ResultBox<T>: @unchecked Sendable {
     var value: T?
 }
 
+#if os(macOS)
 private let textReader = ImpatientRunner()
 
 /// Every line of text on the image; empty when it cannot be read in time. That
@@ -81,6 +84,8 @@ func readScreenText(on display: DisplayGeometry, area: CGRect, limitMs: Int = 60
     return textReader.run(limitMs: limitMs) { recognizeLines(image).map { placed($0, in: part) } }
 }
 
+#endif
+
 /// A line read from one part of an image, where it is on the whole of it.
 func placed(_ line: ScreenLine, in part: CGRect) -> ScreenLine {
     ScreenLine(text: line.text, frame: CGRect(
@@ -92,6 +97,7 @@ func placed(_ line: ScreenLine, in part: CGRect) -> ScreenLine {
 /// Enough for a window that fills a Retina display.
 let SCREEN_TEXT_MAX_WIDTH: UInt32 = 2880
 
+#if os(macOS)
 private let cachedRecognitionLanguages: [String] = {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
@@ -117,6 +123,7 @@ private func recognizeLines(_ image: CGImage) -> [ScreenLine] {
         )
     }
 }
+#endif
 
 /// What an icon beside a label is misread as. Any other character may be a
 /// word of its own: "不保存更改" is "don't save", "已发送邮件" is "sent mail".

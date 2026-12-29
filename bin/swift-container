@@ -1,0 +1,24 @@
+#!/bin/bash
+# Runs swift in the toolchain image (linux/Containerfile) with the repository
+# mounted: `bin/swift-container build`, `bin/swift-container test`.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+image=skyfall-build
+
+if ! podman image exists "$image"; then
+  echo "Building the toolchain image, once…" >&2
+  podman build -q -t "$image" "$root/linux" >/dev/null
+fi
+
+command=$1
+shift
+
+# SwiftPM drops the packages that only the Mac build uses from the list of
+# versions. It is put back, so that the list stays the one of upstream.
+resolved=$root/swift/Package.resolved
+kept=$(mktemp)
+cp "$resolved" "$kept"
+trap 'cp "$kept" "$resolved"; rm -f "$kept"' EXIT
+
+podman run --rm --init -v "$root:$root" -w "$root/swift" "$image" \
+  swift "$command" --scratch-path "$root/build/swift" "$@"

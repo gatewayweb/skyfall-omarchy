@@ -93,3 +93,72 @@ let package = Package(
     ),
     ]
 )
+
+// ---------------------------------------------------------------------------
+// Linux (Omarchy)
+//
+// Everything above is upstream's and stays as it is, so that its changes merge.
+// Here the Mac-only parts are taken out and the Linux ones put in: a layer over
+// AT-SPI and Hyprland, and small modules with the names of the Apple frameworks
+// the shared files import.
+// ---------------------------------------------------------------------------
+#if os(Linux)
+    let macOnly: Set = [
+        "SkyfallApp", "SkyfallOnboarding", "SkyfallFixtureApp", "SkyfallL10n", "skyfall-voice-bench", "skyfall",
+        "SkyfallAppTests", "SkyfallOnboardingTests",
+    ]
+    package.targets.removeAll { macOnly.contains($0.name) }
+    package.products = [.executable(name: "skyfall", targets: ["SkyfallLinux"])]
+    package.dependencies.removeAll {
+        guard case .sourceControl(_, let location, _) = $0.kind else { return false }
+        return location.contains("AppUpdater") || location.contains("swift-aec3")
+    }
+
+    let shims: [Target.Dependency] = ["AppKit", "ApplicationServices", "CoreGraphics", "CryptoKit", "LinuxDesktop", "AEC3"]
+    package.targets += [
+        .target(
+            name: "CLinuxDesktop", path: "Sources/Linux/CLinuxDesktop",
+            exclude: ["wlr-virtual-pointer-unstable-v1.xml", "ext-idle-notify-v1.xml"],
+            linkerSettings: [.linkedLibrary("systemd"), .linkedLibrary("wayland-client")]
+        ),
+        .target(name: "LinuxDesktop", dependencies: ["CLinuxDesktop"], path: "Sources/Linux/LinuxDesktop"),
+        .executableTarget(
+            name: "SkyfallLinux",
+            dependencies: [
+                "SkyfallCore", "SkyfallSession", "SkyfallTaskBench",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ],
+            path: "Sources/Linux/SkyfallLinux"
+        ),
+        .target(name: "CryptoKit", path: "Sources/Linux/CryptoKit"),
+        .target(name: "AEC3", path: "Sources/Linux/AEC3"),
+        .target(name: "CoreGraphics", dependencies: ["LinuxDesktop"], path: "Sources/Linux/CoreGraphics"),
+        .target(
+            name: "ApplicationServices", dependencies: ["CoreGraphics", "LinuxDesktop"],
+            path: "Sources/Linux/ApplicationServices"
+        ),
+        .target(
+            name: "AppKit", dependencies: ["ApplicationServices", "CoreGraphics", "LinuxDesktop"],
+            path: "Sources/Linux/AppKit"
+        ),
+    ]
+
+    /// Files that have a whole other version in a Linux folder beside them.
+    let replaced: [String: [String]] = [
+        "SkyfallCore": ["Screen.swift", "AccessibilityAccess.swift", "WebAccessibility.swift"],
+        "SkyfallSession": ["AudioInputs.swift", "KeyboardLayout.swift", "MicSource.swift", "SystemSound.swift", "TargetReader.swift"],
+        "SkyfallVoice": ["AppleSpeechEngine.swift", "Generator.swift", "StreamingBench.swift"],
+        "SkyfallCoreTests": ["AccessibilityAccessTests.swift"],
+        "SkyfallSessionTests": [
+            "KeyboardLayoutTests.swift", "LiveFixtureLoopTests.swift", "MicResamplerTests.swift", "MicSetupTests.swift",
+            "SystemSoundTests.swift",
+        ],
+        "SkyfallVoiceTests": ["EchoCancellerTests.swift"],
+    ]
+    for target in package.targets { target.exclude += replaced[target.name] ?? [] }
+
+    for target in package.targets where target.name.hasPrefix("Skyfall") {
+        target.dependencies.removeAll { if case .productItem("AEC3", _, _, _) = $0 { true } else { false } }
+        target.dependencies += shims
+    }
+#endif

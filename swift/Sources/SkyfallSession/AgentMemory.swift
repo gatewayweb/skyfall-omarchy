@@ -1,3 +1,6 @@
+#if os(Linux)
+import ApplicationServices
+#endif
 import Foundation
 import SkyfallCore
 

@@ -34,6 +34,7 @@ public func localURL(endpoint: String, suffix: String) throws -> URL {
     return result
 }
 
+#if os(macOS)
 /// A URLSession with environment proxies disabled: the local model request
 /// must not be forwarded.
 func localSession() -> URLSession {
@@ -210,3 +211,4 @@ public func plan(task: String, providedImage: URL?, endpoint: String, model: Str
         ))
     }
 }
+#endif

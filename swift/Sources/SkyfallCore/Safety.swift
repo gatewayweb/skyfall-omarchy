@@ -262,7 +262,7 @@ private let terminalBundleIds: Set<String> = [
 /// By its identifier too: macOS translates the name of Terminal into more
 /// languages than the word lists have.
 public func isTerminalApp(_ name: String?, bundleId: String? = nil) -> Bool {
-    terminalBundleIds.contains(bundleId?.lowercased() ?? "")
+    terminalBundleIds.contains(bundleId?.lowercased() ?? "") || LinuxApps.isTerminal(bundleId)
         || name.map { Language.any(\.terminalApps, in: $0) } ?? false
 }
 

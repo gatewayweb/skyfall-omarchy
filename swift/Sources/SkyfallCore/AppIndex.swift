@@ -1,5 +1,8 @@
 import AppKit
 import Foundation
+#if os(Linux)
+import LinuxDesktop
+#endif
 import Synchronization
 
 // ---------------------------------------------------------------------------
@@ -29,8 +32,11 @@ public struct AppIndex: Sendable {
 
     /// Keep the installed scan for the process lifetime. Workspace notifications
     /// invalidate only the merge and its derived name tables.
-    final class Live: NSObject, Sendable {
+    final class Live: Sendable {
         private let installed: Installed
+        #if os(Linux)
+        private let usesDesktop: Bool
+        #endif
         private let defaultBrowser: String?
         private let running: @Sendable () -> [AppRef]
         private let state = Mutex((revision: 0, index: Optional<AppIndex>.none))
@@ -38,15 +44,20 @@ public struct AppIndex: Sendable {
         init(center: NotificationCenter, scanDirs: [URL], defaultBrowser: String? = nil,
              running: @escaping @Sendable () -> [AppRef]) {
             installed = AppIndex.scan(scanDirs)
+            #if os(Linux)
+            usesDesktop = scanDirs == AppIndex.defaultScanDirs
+            #endif
             self.defaultBrowser = defaultBrowser
             self.running = running
-            super.init()
+            #if os(Linux)
+            NSWorkspace.shared.startWatching()
+            #endif
             for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-                center.addObserver(self, selector: #selector(invalidate(_:)), name: name, object: nil)
+                _ = center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in self?.invalidate() }
             }
         }
 
-        @objc private func invalidate(_ notification: Notification) {
+        private func invalidate() {
             state.withLock {
                 $0.revision &+= 1
                 $0.index = nil
@@ -59,7 +70,17 @@ public struct AppIndex: Sendable {
                 if let cached { return cached }
                 // Read AppKit outside the lock. A notification during this read
                 // must not let the previous list become the new snapshot.
+                #if os(Linux)
+                // An application that was just installed is there at once, and
+                // so is another default browser.
+                var fresh = AppIndex(
+                    installed: usesDesktop ? AppIndex.scan(AppIndex.defaultScanDirs) : installed, running: running(),
+                    defaultBrowser: usesDesktop ? AppIndex.systemBrowser() : defaultBrowser
+                )
+                fresh.usesDesktop = usesDesktop
+                #else
                 let fresh = AppIndex(installed: installed, running: running(), defaultBrowser: defaultBrowser)
+                #endif
                 if let current = state.withLock({ state -> AppIndex? in
                     guard state.revision == revision else { return nil }
                     if state.index == nil { state.index = fresh }
@@ -73,6 +94,10 @@ public struct AppIndex: Sendable {
     package private(set) var lowercasedNames: Set<String> = []
 
     public private(set) var apps: [AppRef]
+    #if os(Linux)
+    /// Made from this machine's applications, and not from a test's.
+    private var usesDesktop = false
+    #endif
     /// What macOS calls an app in the languages of `Language.all`, by bundle id.
     private var localNames: [String: [String]] = [:]
 
@@ -127,9 +152,13 @@ public struct AppIndex: Sendable {
     private let defaultBrowser: String?
 
     private static func systemBrowser() -> String? {
+        #if os(Linux)
+        return DesktopApps.defaultBrowser()
+        #else
         guard let link = URL(string: "https://example.com"),
               let app = NSWorkspace.shared.urlForApplication(toOpen: link) else { return nil }
         return Bundle(url: app)?.bundleIdentifier
+        #endif
     }
 
     /// The person's browser, when "browser" is all that was said.
@@ -145,6 +174,9 @@ public struct AppIndex: Sendable {
         let browser = defaultBrowser ?? (scanDirs == nil && running == nil ? AppIndex.systemBrowser() : nil)
         self.init(installed: Self.scan(scanDirs ?? Self.defaultScanDirs),
                   running: running ?? Self.runningApplications(), defaultBrowser: browser)
+        #if os(Linux)
+        usesDesktop = scanDirs == nil && running == nil
+        #endif
     }
 
     private typealias Installed = (byBundle: [String: AppRef], localNames: [String: [String]])
@@ -152,6 +184,16 @@ public struct AppIndex: Sendable {
     private static func scan(_ dirs: [URL]) -> Installed {
         var byBundle: [String: AppRef] = [:]
         var localNames: [String: [String]] = [:]
+        #if os(Linux)
+        // Desktop entries are small: reading them all takes less than checking a cache.
+        if dirs == defaultScanDirs {
+            for app in DesktopApps.installed() where !LinuxApps.launchers.contains(app.id) {
+                byBundle[app.id] = AppRef(bundleId: app.id, name: app.name, url: app.path)
+                localNames[app.id] = Language.translated.compactMap { app.localNames[$0] }.filter { $0 != app.name }
+            }
+            return (byBundle, localNames)
+        }
+        #endif
         if let cached = AppIndex.loadCached(dirs: dirs) {
             localNames = cached.localNames
             for app in cached.apps where byBundle[app.bundleId] == nil {
@@ -344,6 +386,13 @@ public struct AppIndex: Sendable {
         guard !query.isEmpty, !["my", "the", "an", "a"].contains(query) else { return .none }
         let queryWords = AppIndex.spaced(query)
         if let browser = browser(for: query) { return .found(browser) }
+        #if os(Linux)
+        // "Mail", "Safari" and "Finder" are names of apps on a Mac only: here
+        // they mean the ones the person chose. Tests bring their own apps.
+        if usesDesktop, let id = LinuxApps.chosen(for: query), let app = apps.first(where: { $0.bundleId == id }) {
+            return .found(app)
+        }
+        #endif
         if let alias = AppIndex.aliases[query], !alias.isEmpty, alias != query {
             // Aliases resolve through the normal exact-match path.
             return resolve(alias)

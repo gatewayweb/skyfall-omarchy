@@ -325,6 +325,7 @@ func instantStep(_ command: Command, elements: [Element], keymap: Keymap?, front
         // ⌘N is a new message or note elsewhere.
         guard let id = frontApp?.bundleId,
             keymap?.browsers.contains(id) == true || ["com.apple.finder", "com.apple.Terminal"].contains(id)
+                || LinuxApps.opensWindows(id)
         else { return nil }
         return [.press(KeyCombo(machine: "cmd+n")!)]
     case .sessionControl:

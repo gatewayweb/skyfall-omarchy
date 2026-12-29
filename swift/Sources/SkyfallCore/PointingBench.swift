@@ -1,6 +1,8 @@
 import Foundation
+#if os(macOS)
 import ImageIO
 import UniformTypeIdentifiers
+#endif
 
 // ---------------------------------------------------------------------------
 // skyfall bench pointing: does a point on a screenshot land on the control?
@@ -134,6 +136,7 @@ public struct PointingArgs {
     }
 }
 
+#if os(macOS)
 /// The screenshot as a capture would give it: a JPEG at most
 /// `VISION_MAX_WIDTH` pixels wide.
 func pictureAsCaptured(_ file: URL, in directory: URL) throws -> (path: URL, width: Double, height: Double) {
@@ -153,6 +156,7 @@ func pictureAsCaptured(_ file: URL, in directory: URL) throws -> (path: URL, wid
     guard CGImageDestinationFinalize(output) else { throw SkyfallError("could not write \(path.lastPathComponent)") }
     return (path, Double(image.width), Double(image.height))
 }
+#endif
 
 /// `point` answers for one picture and one target; a throw is a miss.
 func runPointing(

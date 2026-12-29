@@ -1,4 +1,6 @@
+#if os(macOS)
 import AVFoundation
+#endif
 import AppKit
 import Foundation
 import SkyfallCore
@@ -554,7 +556,13 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     private var voiceFeeder: VoiceAudioFeeder?
     private var micEnabled: Bool
     private var micStarting = false
-    private var request: ActiveRequest?
+    private var request: ActiveRequest? {
+        didSet {
+            #if os(Linux)
+            InputWatch.shared.setActing(request != nil)
+            #endif
+        }
+    }
     /// Typed while another request ran; starts as soon as that one has ended.
     private var nextRequest: String?
     private var replyEcho = ReplyEcho()
@@ -1225,6 +1233,10 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         }
         guard proceed else { return }
 
+        #if os(Linux)
+        // Whoever may use PipeWire may record.
+        await beginListening()
+        #else
         let status = AVCaptureDevice.authorizationStatus(for: .audio)
         switch status {
         case .authorized:
@@ -1244,6 +1256,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             withLock { micStarting = false }
             send(.state(.micMuted))
         }
+        #endif
     }
 
     /// Ends the start that `startMic` began: `micStarting` is cleared together
@@ -3303,10 +3316,15 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 )
             }
             let handler = URL(string: url).flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+            #if os(Linux)
+            let browser = handler.flatMap(NSWorkspace.shared.application(at:))
+            return AppPermissionRequest(bundleId: browser?.id, name: browser?.name ?? "the browser", opens: true)
+            #else
             return AppPermissionRequest(
                 bundleId: handler.flatMap { Bundle(url: $0)?.bundleIdentifier },
                 name: handler?.deletingPathExtension().lastPathComponent ?? "the browser", opens: true
             )
+            #endif
         case .click, .clickPoint, .press, .type, .scroll, .drag:
             return AppPermissionRequest(
                 bundleId: bundleIdentifier(pid: expectedPid), name: expectedName.isEmpty ? "the front app" : expectedName

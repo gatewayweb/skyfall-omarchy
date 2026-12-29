@@ -127,8 +127,8 @@ public struct VoiceSettings {
 
     /// The UID of the microphone to use; nil follows the Sound settings.
     public var inputDevice: String? {
-        get { defaults.string(forKey: Self.inputDeviceKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.inputDeviceKey) }
+        get { defaults.text(forKey: Self.inputDeviceKey) }
+        nonmutating set { defaults.set(newValue ?? "", forKey: Self.inputDeviceKey) }
     }
 
     /// The language Apple SpeechAnalyzer listens for (BCP 47).
@@ -172,8 +172,8 @@ public struct VoiceSettings {
     /// The system voice for replies in its own language; nil picks one for
     /// each language, as it does for all the others.
     public var replyVoice: String? {
-        get { defaults.string(forKey: Self.replyVoiceKey) }
-        nonmutating set { defaults.set(newValue, forKey: Self.replyVoiceKey) }
+        get { defaults.text(forKey: Self.replyVoiceKey) }
+        nonmutating set { defaults.set(newValue ?? "", forKey: Self.replyVoiceKey) }
     }
 
     public var replySpeed: Double {
@@ -183,4 +183,10 @@ public struct VoiceSettings {
         }
         nonmutating set { defaults.set(newValue, forKey: Self.replySpeedKey) }
     }
+}
+
+extension UserDefaults {
+    /// An empty text means none: on Linux a value that was removed is now and
+    /// then still there when it is read again right away.
+    func text(forKey key: String) -> String? { string(forKey: key).flatMap { $0.isEmpty ? nil : $0 } }
 }

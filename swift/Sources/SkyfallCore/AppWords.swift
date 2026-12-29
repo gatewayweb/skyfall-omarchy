@@ -502,7 +502,7 @@ func impliedAppPlan(
     _ task: String, elements: [Element], frontApp: FrontAppInfo?
 ) -> InstantPlan? {
     guard let implied = impliedApp(task) else { return nil }
-    if frontApp?.name.lowercased() == implied.lowercased() {
+    if frontApp?.name.lowercased() == implied.lowercased() || LinuxApps.isFront(implied, frontApp) {
         // Round 11b: the front app's own keyword rules already ran, so an
         // implied app that is frontmost earns a field focus only when it is
         // a browser and the request asks for a web search: "open the weather

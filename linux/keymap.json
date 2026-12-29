@@ -1,0 +1,419 @@
+{
+  "note": "keymap.json for Linux: the same, with the applications there by the id of their .desktop file. 'cmd' stands for Ctrl, or for Ctrl+Shift in a terminal, where Ctrl alone interrupts programs.",
+  "browsers": [
+    "com.apple.Safari",
+    "com.google.Chrome",
+    "org.mozilla.firefox",
+    "com.microsoft.edgemac",
+    "com.brave.Browser",
+    "company.thebrowser.Browser",
+    "com.ardia.browser",
+    "com.citrolabs.ego.lite",
+    "chromium",
+    "google-chrome",
+    "brave-browser",
+    "brave-origin-beta",
+    "microsoft-edge",
+    "vivaldi-stable",
+    "opera",
+    "firefox",
+    "zen",
+    "zen-browser",
+    "librewolf",
+    "helium",
+    "omarchy-browser"
+  ],
+  "commands": {
+    "*": {
+      "undo": "cmd+z",
+      "redo": "cmd+shift+z",
+      "find": "cmd+f",
+      "select_all": "cmd+a",
+      "save": "cmd+s",
+      "print": "cmd+p",
+      "copy": "cmd+c",
+      "paste": "cmd+v",
+      "cut": "cmd+x"
+    },
+    "com.apple.Safari": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.google.Chrome": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "org.mozilla.firefox": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.microsoft.edgemac": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.brave.Browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "company.thebrowser.Browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.ardia.browser": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.citrolabs.ego.lite": {
+      "next_tab": "cmd+shift+]",
+      "prev_tab": "cmd+shift+[",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "cmd+[",
+      "forward": "cmd+]",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.apple.TextEdit": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.apple.finder": {
+      "back": "cmd+[",
+      "forward": "cmd+]"
+    },
+    "com.apple.Calculator": {
+      "clear": "escape"
+    },
+    "chromium": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "google-chrome": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "brave-browser": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "brave-origin-beta": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "microsoft-edge": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "vivaldi-stable": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "opera": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "firefox": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "zen": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "zen-browser": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "librewolf": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "helium": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "omarchy-browser": {
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "reload": "cmd+r",
+      "back": "opt+left",
+      "forward": "opt+right",
+      "actual_size": "cmd+0",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "find": "cmd+f"
+    },
+    "com.mitchellh.ghostty": {
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "kitty": {
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w",
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "org.gnome.Nautilus": {
+      "back": "opt+left",
+      "forward": "opt+right",
+      "new_tab": "cmd+t",
+      "close_tab": "cmd+w"
+    },
+    "folio": {
+      "back": "opt+left",
+      "forward": "opt+right"
+    },
+    "org.gnome.Calculator": {
+      "clear": "escape"
+    },
+    "omacalc": {
+      "clear": "escape"
+    },
+    "org.gnome.TextEditor": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "typora": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "obsidian": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "omawrite": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "com.microsoft.VSCode": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "code": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "cursor": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "actual_size": "cmd+0"
+    },
+    "org.gnome.Papers": {
+      "zoom_in": "cmd+=",
+      "zoom_out": "cmd+-",
+      "next_tab": "ctrl+tab",
+      "prev_tab": "ctrl+shift+tab"
+    }
+  },
+  "descriptions": {
+    "back": "go back to the previous page",
+    "forward": "go forward to the next page",
+    "reload": "reload this page",
+    "next_tab": "go to the next tab",
+    "prev_tab": "go to the previous tab",
+    "new_tab": "open a new tab",
+    "close_tab": "close this tab",
+    "actual_size": "zoom to actual size",
+    "zoom_in": "zoom in",
+    "zoom_out": "zoom out",
+    "find": "find on this page",
+    "undo": "undo",
+    "redo": "redo",
+    "select_all": "select everything",
+    "save": "save",
+    "print": "print",
+    "copy": "copy",
+    "paste": "paste",
+    "cut": "cut",
+    "clear": "clear the calculator"
+  }
+}

@@ -1,5 +1,9 @@
 import CSherpaOnnx
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 
 // ---------------------------------------------------------------------------
@@ -111,11 +115,17 @@ public func sherpaLibraryPath(modelsRoot: URL) -> URL? {
         return nil
     }
     for entry in entries.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-        let candidate = entry.appendingPathComponent("lib/libsherpa-onnx-c-api.dylib")
+        let candidate = entry.appendingPathComponent("lib/libsherpa-onnx-c-api.\(sharedLibraryEnding)")
         if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
     }
     return nil
 }
+
+#if os(Linux)
+private let sharedLibraryEnding = "so"
+#else
+private let sharedLibraryEnding = "dylib"
+#endif
 
 /// Directory holding the dylib, for DYLD_LIBRARY_PATH resolution of
 /// libonnxruntime.dylib.

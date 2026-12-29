@@ -1,0 +1,7 @@
+# The toolchain that builds Skyfall for Omarchy. Nothing is installed on the
+# host: bin/build runs this image with the repository mounted.
+FROM docker.io/library/swift:6.4
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+    libsystemd-dev libwayland-dev libwayland-bin pkg-config imagemagick >/dev/null \
+  && rm -rf /var/lib/apt/lists/* \
+  && { command -v magick >/dev/null || ln -s "$(command -v convert)" /usr/local/bin/magick; }

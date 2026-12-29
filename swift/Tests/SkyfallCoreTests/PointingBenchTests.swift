@@ -1,8 +1,12 @@
 import CoreGraphics
 import Foundation
+#if os(macOS)
 import ImageIO
-import Testing
 import UniformTypeIdentifiers
+#else
+import LinuxDesktop
+#endif
+import Testing
 @testable import SkyfallCore
 
 @Suite struct PointingBenchTests {
@@ -32,6 +36,9 @@ import UniformTypeIdentifiers
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         for (name, width, height) in [("wide", 2880, 1800), ("narrow", 700, 900)] {
+            #if os(Linux)
+            #expect(HostCommand.run(["magick", "-size", "\(width)x\(height)", "xc:black", folder.path + "/\(name).png"]) != nil)
+            #else
             let context = try #require(CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
@@ -40,6 +47,7 @@ import UniformTypeIdentifiers
             let output = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
             CGImageDestinationAddImage(output, try #require(context.makeImage()), nil)
             #expect(CGImageDestinationFinalize(output))
+            #endif
         }
         var seen: [(Double, String)] = []
         let results = try runPointing([item("a", image: "wide"), item("b", image: "narrow")], images: folder) { picture, target in

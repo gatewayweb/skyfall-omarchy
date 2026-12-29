@@ -360,6 +360,9 @@ final class SimWorld: LiveScreenProbe, InputPosting, @unchecked Sendable {
 
     func screenshot(to url: URL) throws {
         let nodes = withLock { apps[frontIndex].nodes() }
+        #if os(Linux)
+        try drawSimScreen(nodes.map { ($0.role, $0.text, $0.frame) }, size: Self.size, to: url)
+        #else
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(Self.size.width), pixelsHigh: Int(Self.size.height),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -390,5 +393,6 @@ final class SimWorld: LiveScreenProbe, InputPosting, @unchecked Sendable {
         guard let data = bitmap.representation(using: .png, properties: [:])
         else { throw SkyfallError("could not encode the simulated screen") }
         try data.write(to: url)
+        #endif
     }
 }

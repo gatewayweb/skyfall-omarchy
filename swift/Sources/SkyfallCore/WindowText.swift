@@ -167,7 +167,7 @@ public func isOffLimitsForAgents(name: String?, bundleId: String?) -> Bool {
     let id = bundleId?.lowercased() ?? "", name = name?.lowercased() ?? ""
     return [
         "com.apple.systempreferences", "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
-    ].contains(id)
+    ].contains(id) || LinuxApps.isSettings(id)
         || ["script editor", "automator", "shortcuts", "system settings"]
             .contains(name)
 }
@@ -180,7 +180,7 @@ public func keepsSecrets(name: String?, bundleId: String?) -> Bool {
         "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
         "org.keepassxc.keepassxc", "me.proton.pass.electron",
         "com.markmcguill.strongbox",
-    ].contains(id)
+    ].contains(id) || LinuxApps.keepsSecrets(id)
         || id.hasPrefix("com.markmcguill.strongbox.")
         || ["1password", "bitwarden", "keychain", "passwords", "lastpass", "dashlane", "keepass", "enpass",
             "proton pass", "strongbox"]

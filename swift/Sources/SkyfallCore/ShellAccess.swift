@@ -30,7 +30,7 @@ private let editorNames: Set<String> = [
 /// may work there while the person watches: every step waits for a click.
 public func runsCode(name: String?, bundleId: String?) -> Bool {
     let id = bundleId?.lowercased() ?? ""
-    return editorBundleIds.contains(id) || id.hasPrefix("com.jetbrains.")
+    return editorBundleIds.contains(id) || id.hasPrefix("com.jetbrains.") || LinuxApps.isEditor(id)
         || editorNames.contains(name?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")
 }
 

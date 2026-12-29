@@ -52,7 +52,16 @@ public struct Keymap: Sendable {
         {
             return bundled
         }
+        #if os(Linux)
+        // bin/skyfall and share/skyfall/ are installed side by side.
+        let program = (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")) ?? ""
+        let shared = URL(fileURLWithPath: program).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("share/skyfall/keymap.json")
+        return FileManager.default.fileExists(atPath: shared.path)
+            ? shared : repoRoot.appendingPathComponent("linux/keymap.json")
+        #else
         return repoRoot.appendingPathComponent("keymap.json")
+        #endif
     }
 
     private struct FileStamp: Equatable {
@@ -85,11 +94,16 @@ public struct Keymap: Sendable {
     private static func fileStamp(for path: URL) -> FileStamp? {
         var st = stat()
         guard stat(path.path, &st) == 0 else { return nil }
+        #if os(Linux)
+        let modified = st.st_mtim
+        #else
+        let modified = st.st_mtimespec
+        #endif
         return FileStamp(
-            mtimeSec: st.st_mtimespec.tv_sec,
-            mtimeNsec: st.st_mtimespec.tv_nsec,
+            mtimeSec: modified.tv_sec,
+            mtimeNsec: modified.tv_nsec,
             fileSize: st.st_size,
-            inode: st.st_ino
+            inode: UInt64(st.st_ino)
         )
     }
 

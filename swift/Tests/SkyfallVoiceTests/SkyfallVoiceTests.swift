@@ -54,6 +54,7 @@ final class SkyfallVoiceTests: XCTestCase {
         XCTAssertEqual(padded.last!, 0)
     }
 
+    #if os(macOS)
     func testMixNoiseSnr() {
         let speech = (0..<16000).map { Float(sin(Double($0) * 0.02)) * 0.8 }
         var seed: UInt64 = 0x5EED
@@ -71,6 +72,7 @@ final class SkyfallVoiceTests: XCTestCase {
         XCTAssertGreaterThan(ratio, 1.0)
         XCTAssertLessThan(ratio, 1.25)
     }
+    #endif
 
     func testTreeParseAndRuleMatches() throws {
         let root = repoRootForTests()
@@ -167,6 +169,7 @@ final class WavIOTests: XCTestCase {
     /// Round 11b: the bench converter and afconvert must render the same
     /// file the same way - the old boxcar lost the onsets of 24 kHz `say`
     /// renders, and the transcripts proved it.
+    #if os(macOS)
     func testResamplerMatchesAfconvert() throws {
         let url = tempWav()
         defer { try? FileManager.default.removeItem(at: url) }
@@ -228,6 +231,7 @@ final class WavIOTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(benchOnset, 0)
         XCTAssertLessThanOrEqual(abs(benchOnset - referenceOnset), 2)
     }
+    #endif
 
     func testReadMono16kDownmixesStereo44Float32() throws {
         let url = tempWav()
@@ -271,6 +275,7 @@ final class WavIOTests: XCTestCase {
     }
 }
 
+#if os(macOS)
 final class AppleSpeechEngineTests: XCTestCase {
     func testMergesScreenHintsAheadOfBaseHints() {
         let engine = AppleSpeechEngine(language: "en-US", hints: ["Safari", "Slack", "Notes"])
@@ -290,6 +295,7 @@ final class AppleSpeechEngineTests: XCTestCase {
         XCTAssertEqual(engine.currentHints.first, "Term0")
     }
 }
+#endif
 
 func repoRootForTests() -> URL {
     var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

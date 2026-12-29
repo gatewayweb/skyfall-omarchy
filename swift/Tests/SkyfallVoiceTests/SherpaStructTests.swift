@@ -360,6 +360,7 @@ final class SherpaStructLayoutTests: XCTestCase {
 // ---------------------------------------------------------------------------
 
 final class SherpaVadResetTests: XCTestCase {
+    #if os(macOS)
     func testConsecutiveFilesMatchAloneRuns() throws {
         let root = repoRoot
         guard let libPath = sherpaLibraryPath(modelsRoot: root.appendingPathComponent("models")) else {
@@ -423,6 +424,7 @@ final class SherpaVadResetTests: XCTestCase {
             }
         }
     }
+    #endif
 
     func testQwenMarkupStaysOutOfTheTranscript() {
         XCTAssertEqual(SherpaRecognizer.withoutQwenMarkup("utterance<asr_text>Cancel."), "Cancel.")

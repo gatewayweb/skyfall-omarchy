@@ -1,4 +1,6 @@
+#if os(macOS)
 import Accessibility
+#endif
 import ApplicationServices
 import Foundation
 
@@ -75,12 +77,15 @@ public final class PageLoadWatch: @unchecked Sendable {
         return known.flatMap { name(of: $0.button) }
     }
 
+    #if os(macOS)
     private static let contentClasses: [AnyClass] = [
         NSArray.self, AXCustomContent.self, NSAttributedString.self, NSDictionary.self, NSString.self,
     ]
+    #endif
 
     private func name(of button: AXUIElement) -> String? {
         let attrs = axCopyAttributes(button, ["AXCustomContent", "AXDescription", "AXTitle"])
+        #if os(macOS)
         // Chrome always calls it "Reload"; what it does now is in here.
         if let data = attrs["AXCustomContent"] as? Data,
             let content = try? NSKeyedUnarchiver.unarchivedObject(ofClasses: Self.contentClasses, from: data)
@@ -88,6 +93,7 @@ public final class PageLoadWatch: @unchecked Sendable {
             let now = content.first(where: { !$0.value.isEmpty })?.value {
             return now
         }
+        #endif
         return [cfToString(attrs["AXDescription"]), cfToString(attrs["AXTitle"])].compactMap { $0 }.first { !$0.isEmpty }
     }
 

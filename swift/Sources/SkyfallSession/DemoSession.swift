@@ -58,6 +58,9 @@ public final class DemoSession: SessionDriver, @unchecked Sendable {
         return DispatchQueue.main.sync { renderThumbnail() }
     }
 
+    #if os(Linux)
+    private static func renderThumbnail() -> NSImage { NSImage(data: Data(), size: CGSize(width: 92, height: 60)) }
+    #else
     private static func renderThumbnail() -> NSImage {
         let size = NSSize(width: 92, height: 60)
         func paint(_ path: NSBezierPath, _ color: NSColor) {
@@ -103,6 +106,7 @@ public final class DemoSession: SessionDriver, @unchecked Sendable {
             return true
         }
     }
+    #endif
 
     /// A snapshot reproducing the exact moment of the mock: an acting request
     /// 28 seconds in, "Find files" current, progress 0.75. Used by the

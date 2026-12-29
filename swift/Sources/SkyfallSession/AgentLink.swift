@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 
 // ---------------------------------------------------------------------------
@@ -85,18 +89,31 @@ public enum AgentSocket {
     static let replyLimit = 1 << 23
 
     public static func defaultURL() -> URL {
-        URL(fileURLWithPath: NSHomeDirectory())
+        #if os(Linux)
+        let runtime = ProcessInfo.processInfo.environment["XDG_RUNTIME_DIR"] ?? "/run/user/\(getuid())"
+        return URL(fileURLWithPath: runtime).appendingPathComponent("skyfall/agents.sock")
+        #else
+        return URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Library/Application Support/Skyfall/agents.sock")
+        #endif
     }
 
     static func open() -> Int32? {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         // A peer that has gone must be an error here, not the end of the app.
-        var on: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        dieQuietly(fd)
         _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
         return fd
+    }
+
+    static func dieQuietly(_ fd: Int32) {
+        #if os(Linux)
+        signal(SIGPIPE, SIG_IGN)
+        #else
+        var on: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        #endif
     }
 
     /// `call` is bind or connect; false when the path is too long, too.
@@ -211,8 +228,7 @@ public final class AgentServer: @unchecked Sendable {
 
     private func serve(_ fd: Int32) {
         defer { close(fd) }
-        var on: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        AgentSocket.dieQuietly(fd)
         var uid = uid_t.max, gid = gid_t.max
         guard getpeereid(fd, &uid, &gid) == 0, uid == getuid(), track(fd, true) else { return }
         defer { _ = track(fd, false) }

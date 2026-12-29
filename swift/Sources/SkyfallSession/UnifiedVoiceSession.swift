@@ -1,4 +1,6 @@
+#if os(macOS)
 import AVFoundation
+#endif
 import Foundation
 import SkyfallCore
 import SkyfallVoice

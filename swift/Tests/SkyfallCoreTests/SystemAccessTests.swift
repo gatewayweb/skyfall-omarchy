@@ -6,6 +6,7 @@ import Testing
 
 @Suite("Pages that must be asked for")
 struct WebAccessibilityTests {
+    #if os(macOS)
     @Test func browsersInEveryChannel() {
         #expect(WebAccessibility.flag(bundleId: "com.google.Chrome", bundleURL: nil) == "AXEnhancedUserInterface")
         #expect(WebAccessibility.flag(bundleId: "com.google.Chrome.beta", bundleURL: nil) != nil)
@@ -24,6 +25,7 @@ struct WebAccessibilityTests {
         )
         #expect(WebAccessibility.flag(bundleId: "org.example.notes", bundleURL: app) == "AXManualAccessibility")
     }
+    #endif
 
     @Test("The first walk waits until the page is there and complete")
     func waitsForPage() {

@@ -1,4 +1,6 @@
+#if os(macOS)
 import AVFoundation
+#endif
 import Foundation
 import SkyfallCore
 
@@ -209,6 +211,9 @@ public func speechBounds(
 /// stereo in the same pass.
 public func toMono16k(_ wav: WavFile) throws -> WavFile {
     guard wav.sampleRate != 16000 else { return wav }
+    #if os(Linux)
+    return WavFile(sampleRate: 16000, samples: resampled(wav.samples, from: wav.sampleRate, to: 16000))
+    #else
     let sourceFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: wav.sampleRate, channels: 1,
         interleaved: false
@@ -261,4 +266,29 @@ public func toMono16k(_ wav: WavFile) throws -> WavFile {
         start: output.floatChannelData![0], count: Int(output.frameLength)
     )
     return WavFile(sampleRate: 16000, samples: Array(samples))
+    #endif
 }
+
+#if os(Linux)
+/// A windowed sinc: everything the new rate cannot hold is taken out first,
+/// and the first samples keep their place.
+func resampled(_ samples: [Float], from: Double, to: Double) -> [Float] {
+    let step = from / to
+    let cutoff = min(1, to / from) * 0.95
+    let reach = 16 / cutoff
+    return (0..<Int(Double(samples.count) / step)).map { index in
+        let center = Double(index) * step
+        var sum = 0.0
+        var weights = 0.0
+        for at in max(0, Int(center - reach))...min(samples.count - 1, Int(center + reach) + 1) {
+            let x = Double(at) - center
+            guard abs(x) <= reach else { continue }
+            let angle = Double.pi * x * cutoff
+            let weight = (x == 0 ? 1 : sin(angle) / angle) * (0.5 + 0.5 * cos(Double.pi * x / reach))
+            sum += Double(samples[at]) * weight
+            weights += weight
+        }
+        return weights == 0 ? 0 : Float(sum / weights)
+    }
+}
+#endif

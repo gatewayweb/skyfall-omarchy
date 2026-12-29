@@ -152,12 +152,16 @@ final class FakeModel: Model, @unchecked Sendable {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("skyfall-session-tests-vision.png")
         if !FileManager.default.fileExists(atPath: url.path) {
+            #if os(Linux)
+            let data = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGP4DwYMEAoAU7oL9ZisIGcAAAAASUVORK5CYII=")!
+            #else
             let rep = NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
                 samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                 bytesPerRow: 8, bitsPerPixel: 32
             )!
             let data = rep.representation(using: .png, properties: [:])!
+            #endif
             try data.write(to: url)
         }
         return url

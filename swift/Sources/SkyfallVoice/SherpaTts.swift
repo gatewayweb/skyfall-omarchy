@@ -1,5 +1,9 @@
 import CSherpaOnnx
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 import Synchronization
 

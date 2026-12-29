@@ -1,0 +1,41 @@
+#!/bin/bash
+# Builds and runs every test, the four parts at the same time. A filter runs
+# some of them: `bin/test AppWords`. Nothing here reaches the desktop: the
+# container has neither its display nor its buses.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+log=$root/build/test
+mkdir -p "$log"
+"$root/bin/swift-container" build --build-tests >"$log/build.log" 2>&1 || { grep -a "error:" "$log/build.log" | sort -u; exit 1; }
+"$root/linux/test-apps" "$root/build/test-apps"
+
+podman run --rm --init -i -v "$root:$root" -w "$root/swift" -e CI=1 \
+  -e XDG_DATA_HOME="$root/build/test-apps" -e XDG_DATA_DIRS=/nowhere \
+  skyfall-build bash -s "$root/build/swift/out/Products/Debug-linux-x86_64" "$log" "${1:-}" <<'RUN'
+products=$1 log=$2 filter=$3 failed=0
+declare -A running
+for part in Core Session TaskBench Voice; do
+  for library in swift-testing xctest; do
+    name=Skyfall${part}Tests-$library
+    arguments=(--testing-library "$library")
+    if [[ $library == xctest ]]; then
+      # XCTest has no filter by a part of a name.
+      [[ -n $filter ]] && continue
+      arguments=()
+    elif [[ -n $filter ]]; then
+      arguments+=(--filter "$filter")
+    fi
+    "$products/Skyfall${part}Tests-test-runner" "${arguments[@]}" >"$log/$name.log" 2>&1 &
+    running[$!]=$name
+  done
+done
+for job in "${!running[@]}"; do
+  name=${running[$job]}
+  if wait "$job"; then result=ok; else result=FAILED failed=1; fi
+  sed -i 's/\x1b\[[0-9;]*m//g' "$log/$name.log"
+  summary=$(grep -aE "Test run with|Executed [0-9]+ test" "$log/$name.log" | tail -1 | sed 's/^[^A-Za-z]*//')
+  echo "$result  $name: $summary"
+  [[ $result == FAILED ]] && grep -aE "✘ Test .*(recorded an issue)|error: .* : |Fatal error|crash" "$log/$name.log" | cut -c1-260 | sort -u
+done
+exit $failed
+RUN

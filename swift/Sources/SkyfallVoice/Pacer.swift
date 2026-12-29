@@ -1,4 +1,8 @@
+#if canImport(Darwin)
 import Darwin
+#else
+import Glibc
+#endif
 import Foundation
 
 // ---------------------------------------------------------------------------
@@ -7,10 +11,16 @@ import Foundation
 
 /// Mach-based monotonic clock in milliseconds.
 public func uptimeMs() -> Double {
+    #if os(Linux)
+    var now = timespec()
+    clock_gettime(CLOCK_MONOTONIC, &now)
+    return Double(now.tv_sec) * 1000 + Double(now.tv_nsec) / 1_000_000
+    #else
     var info = mach_timebase_info_data_t()
     mach_timebase_info(&info)
     let nanos = mach_absolute_time()
     return Double(nanos) * Double(info.numer) / Double(info.denom) / 1_000_000
+    #endif
 }
 
 public struct ChunkPacer {
@@ -60,6 +70,15 @@ public struct ChunkPacer {
 // ---------------------------------------------------------------------------
 
 public struct ProcessMetrics {
+    #if os(Linux)
+    /// Resident size in MiB.
+    public static func residentMiB() -> Double {
+        let fields = (try? String(contentsOfFile: "/proc/self/statm", encoding: .utf8))?.split(separator: " ") ?? []
+        return fields.count > 1 ? (Double(fields[1]) ?? 0) * Double(sysconf(Int32(_SC_PAGESIZE))) / (1024 * 1024) : 0
+    }
+
+    public static func footprintMiB() -> Double { residentMiB() }
+    #else
     static func taskInfo<Result>(_ flavor: task_flavor_t, _ info: inout Result) -> Bool {
         var count = mach_msg_type_number_t(MemoryLayout<Result>.stride / MemoryLayout<integer_t>.stride)
         let result = withUnsafeMutablePointer(to: &info) { pointer in
@@ -85,10 +104,16 @@ public struct ProcessMetrics {
         return Double(info.phys_footprint) / (1024 * 1024)
     }
 
+    #endif
+
     /// Process CPU time (user + system) in seconds.
     public static func cpuSeconds() -> Double {
         var resource = rusage()
+        #if os(Linux)
+        getrusage(__rusage_who_t(RUSAGE_SELF.rawValue), &resource)
+        #else
         getrusage(RUSAGE_SELF, &resource)
+        #endif
         let user = Double(resource.ru_utime.tv_sec) + Double(resource.ru_utime.tv_usec) / 1_000_000
         let system = Double(resource.ru_stime.tv_sec) + Double(resource.ru_stime.tv_usec) / 1_000_000
         return user + system

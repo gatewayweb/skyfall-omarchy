@@ -453,6 +453,7 @@ private func call(_ id: Int, _ tool: String, _ arguments: String = "{}") -> Stri
         #expect(!answer.text.contains("Finder"), "\(answer.text)")
     }
 
+    #if os(macOS)
     @Test("An agent can look at a running app on its list, and without a list hears what is not running")
     func lookOnTheList() async throws {
         let listed = try Setup(Self.limited(AgentLimits(apps: ["com.apple.finder": "Finder"])))
@@ -466,6 +467,7 @@ private func call(_ id: Int, _ tool: String, _ arguments: String = "{}") -> Stri
         free.relay.receive(call(1, "look", "{\"app\":\"No Such App\"}"))
         #expect(try await free.lines.answer(1).text.contains("is running"))
     }
+    #endif
 
     @Test("An agent hears which app covers a control only when that app is on its list", arguments: [true, false])
     func coveredBy(isListed: Bool) async throws {
