@@ -20,7 +20,7 @@ description is in [README.macos.md](README.macos.md).
 
 ## Install
 
-It needs Omarchy 4 on x86-64 and about 5 GB of free memory while it works.
+It needs Omarchy 4 on x86-64 and about 6 GB of free memory while it works.
 
 ```sh
 omarchy pkg add llama-cpp ggml-vulkan tesseract tesseract-data-eng podman
@@ -44,7 +44,7 @@ so it is not done unasked.
 | Super+Ctrl+Y, or the icon in the bar | opens the panel: type a request, Enter |
 | Shift+Enter | only shows where it is, and presses nothing |
 | Super+Ctrl+Alt+Y, or a right click on the icon | stops at once |
-| moving the mouse | pauses; the card has a button to go on |
+| moving the mouse or pressing a key | pauses while it clicks and types; the card has a button to go on |
 | Up | earlier requests |
 
 From a terminal: `skyfall ask "open the calculator"`, `skyfall stop`, `skyfall models`.
@@ -66,11 +66,25 @@ to screen readers, and a picture is looked at only when that list has no answer.
 One model plans. It can also point, that is, find something on a picture that the app does not
 describe. A second model can do that better.
 
-MODELS_TABLE
+| | Download | Memory in use | 52 whole tasks | Right spot in 115 pictures | One look |
+|---|---|---|---|---|---|
+| **gemma-4-e2b**, plans by default | 4.3 GB | 5.7 GB | **49** in 70 s | 15 | 9.5 s |
+| gemma-4-e4b | 6.1 GB | not measured | 46 in 117 s | 25 | 11.6 s |
+| gui-owl-1.5-4b | 3.3 GB | 6.8 GB | 44 in 147 s | 73 | 7.6 s |
+| **holo-3.1-4b**, points best | 3.7 GB | 4.9 GB | 46 in 202 s, one wrong action | **80** | 7.8 s |
+| mai-ui-2b, points only | 2.7 GB | 5.5 GB | – | 69 | 5.6 s |
+| **holo-3.1-0.8b**, points fastest | 1.3 GB | 1.8 GB | – | 59 | **2.2 s** |
+
+The tasks are upstream's `bench tasks`, on simulated screens. The pictures are 115 of upstream's pointing
+benchmark, more than half of them hard ones: small targets, or very large screens. On the 51 ordinary
+ones the large Holo finds 47, the small one 39 and gemma-4-e2b 15.
+
+Our advice: `gemma-4-e2b` with `holo-3.1-0.8b`, together about 7.5 GB. With memory to spare and a faster
+graphics chip, `holo-3.1-4b`.
 
 ```sh
-skyfall models get holo-3.1-4b
-skyfall models use gemma-4-e2b --pointer holo-3.1-4b
+skyfall models get holo-3.1-0.8b
+skyfall models use gemma-4-e2b --pointer holo-3.1-0.8b
 ```
 
 Any other GGUF that llama.cpp runs can be added in `~/.config/skyfall/models.json`. After 15 minutes
@@ -85,13 +99,24 @@ that shares no word with the request.
 
 All on one laptop: Ryzen 5 7640U with its built-in Radeon 760M, 30 GB of memory.
 
-LIVE_TABLE
+Real tasks on the desktop with `gemma-4-e2b` alone, each checked by what changed (`linux/live-tasks`):
+
+| | First run | Now | Typical time |
+|---|---|---|---|
+| 25 tasks, used to find and fix mistakes | 8 | 24 | 0.2 s |
+| 23 others, written afterwards (`--fresh`) | **17** | 18 | 0.8 s |
+
+17 of 23 is the honest number: the first list was tuned on. Nothing wrong was clicked in that run. Of the
+six that failed, five stopped or asked, and one scrolled only part of the way. A *Now* that is still not
+right: "look for books by Tolstoy", "order the books by title", and things only seen on a picture. With
+`holo-3.1-0.8b` it finds all three of those, and asks before it clicks two of them.
 
 **Built and used on a real Omarchy desktop:** the requests above, the panel with each of its cards,
 the hotkeys, asking and refusing, pause and go on, undo, a coding agent over MCP, a second (virtual)
 monitor at another scale, installing and uninstalling.
 
-**Only tested in simulation:** TESTS_LINE of upstream's and new tests, and the 52 whole tasks above.
+**Only tested in simulation:** the 974 automatic tests, upstream's and new ones, and the 52 whole
+tasks above.
 
 **Never run:** speech (the code builds, nothing on Linux listens yet), a second physical monitor,
 other distributions, and graphics other than AMD's.
@@ -121,15 +146,15 @@ claude mcp add --scope user skyfall -- ~/.local/bin/skyfall mcp
 
 The agent gets `look`, `click`, `type`, `press`, `scroll`, `drag`, `open` and `stop`. You allow each
 app, and each risky step waits for your click. The local model also reads every step the rules find
-harmless, and can have you asked: of 40 steps it was not tuned on, it asked about 20 of 20 risky and
-5 of 20 harmless ones. Terminals are off limits to agents. What an agent reads on your screen goes
+harmless, and can have you asked. In a test with 40 steps it was not tuned on, it asked about all 20
+risky ones and about 5 of the 20 harmless ones. Terminals are off limits to agents. What an agent reads on your screen goes
 wherever that agent sends it.
 
 ## Known limits
 
 - An app that describes nothing to screen readers can only be worked by eye. Terminals are such apps.
-- Read without trouble: apps made with GTK 3, GTK 4, Qt and LibreOffice, Chromium, and VS Code started with the same flag as
-  the browsers. Other Electron apps need that flag, too.
+- Read without trouble: apps made with GTK 3, GTK 4 and Qt, LibreOffice, Chromium, and VS Code started
+  with the same flag as the browsers. Other Electron apps need that flag, too.
 - Languages other than English work as upstream wrote them, but were not tried on Linux.
 - grim 1.5 crashes now and then when it takes a picture of one window. Skyfall then takes one of the area.
 
