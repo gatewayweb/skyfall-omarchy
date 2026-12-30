@@ -84,6 +84,49 @@ and must be read from there, not retyped:
 `prefixLines` produces `A AXButton "Search"` style rows from accessibility elements, so public
 accessibility-tree datasets have the right shape.
 
+### What exists today (checked December 2026)
+
+Nothing ready-made is Omarchy's own. What can be used without recording anything new:
+
+- **macOS accessibility trees:** `macpaw-research/Screen2AX-Tree` (Apache-2.0, 1,127 screenshots
+  with a serialized AX tree: role, name, position, size, children). Its role/name pairs convert
+  straight into `id role "label"` candidate lists for decide and verify prompts; it carries no
+  requests or correct answers, so target ids, `none` rows and verify negatives have to be made
+  from the trees. `macpaw-research/Screen2AX-Task` (Apache-2.0, 5,933 rows) has a command, a
+  target box and a visual description but no tree, and is a separate set of screenshots. Its
+  commands are useful request phrasing. `Screen2AX-Element` and `Screen2AX-Group` are bounding-box
+  detection sets and do not help a text-only LoRA.
+- **UiPad** (`macpaw-research/UiPad`, MIT): 1,056 screen question/answer rows over 352 macOS
+  screens (68% with AX JSON). Mostly screen QA, not Skyfall's router/decide/verify formats;
+  upstream used its test split for evaluation.
+- **Web accessibility trees:** `LangAGI-Lab/Mind2Web-axtree-cleaned-lite` (7,272 rows: cleaned
+  accessibility tree, confirmed task, target action, positive/negative candidates), derived from
+  Mind2Web (CC-BY-4.0). A third-party conversion with no licence field of its own, so check its
+  provenance before shipping anything from it. It uses HTML roles rather than AT-SPI roles, so
+  the roles need mapping, but it is the closest public source of browser task rows.
+- **Nothing public for Linux or AT-SPI desktops.** Searches of Hugging Face for AT-SPI, Linux
+  accessibility trees and Ubuntu accessibility data found none. OSWorld (`xlangai/ubuntu_osworld`,
+  Apache-2.0) ships Ubuntu VM snapshots and tasks but no recorded accessibility trees; producing
+  them means running the VM snapshots.
+- **In this repo, for measuring only:** 16 recorded macOS trees (447 element lines) under
+  `tests/fixtures/` (5), `bench/natural/trees/` (6), `bench/everyday/` (4) and `bench/speed/` (1);
+  52 simulated tasks in `swift/Sources/SkyfallTaskBench/Tasks.swift` (21 dev, 12 test, 10 heldout,
+  9 fresh); 62 spoken commands in `bench/natural/manifest.json`; 11 everyday cases; 40 dev and
+  40 test second-opinion cases; 540 synthesized voice clips (30 commands) in `bench/voice/`.
+  Apart from the `dev` tasks, these are the test set, not training data.
+- **The action log** (`~/.local/share/Skyfall/action-log.jsonl`) has 350 rows with 54 distinct
+  requests from December 29–30 (269 done, 65 stopped, 15 paused, 1 paused with held inputs).
+  It records request, app, action, target, result and time only — no trees or screenshots. Most
+  requests are synthetic bench or test prompts; a handful are real desktop requests (workspace
+  switching, volume, Wi-Fi, opening apps). Useful as a hint of what people say and which apps
+  they use, not as a training set by itself.
+
+**Live AT-SPI on this desktop:** Omarchy's Qt apps do expose trees (`omacalc` 21 elements with
+button names, `folio` 17), so recording them with `skyfall ax-dump --pid` works. `omawrite` showed
+only its window, `foot` showed nothing, and Google Chrome showed 0 elements until it is started
+with `--force-renderer-accessibility` (`bin/install --browsers` adds that flag). So an Omarchy
+set has to be recorded here, mainly from Qt apps and a browser started with that flag.
+
 Sources, in the order they should be added:
 
 - **Omarchy's own screens.** Record accessibility trees of apps installed here (files, terminal,
@@ -94,9 +137,9 @@ Sources, in the order they should be added:
   label successes; label failures by hand. Generate decide rows (correct id and `none` when nothing
   fits), verify rows (yes and no), router rows and refusal/ask rows. Keep private content out:
   redact or synthesize labels rather than shipping personal notes or mail.
-- **Upstream's public rows** — `macpaw-research/Screen2AX-Tree` (Apache-2.0),
-  `macpaw-research/Screen2AX-Task` (Apache-2.0), `UiPad` (MIT) for router, decide, verify and
-  follow-up rows. They are macOS screens, so keep Omarchy rows in the mix; do not let the model
+- **Public rows** — `macpaw-research/Screen2AX-Tree` and `Screen2AX-Task` (both Apache-2.0) and,
+  for browser pages, the Mind2Web accessibility-tree conversion, for decide, verify and router
+  rows. They are macOS screens or web pages, so keep Omarchy rows in the mix; do not let the model
   learn only macOS app names.
 - **Replay rows** so general answers do not collapse: `OpenAssistant/oasst1` English prompts with
   the base model's own answers, and Skyfall's own answer/question rows.
