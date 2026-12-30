@@ -1,0 +1,19 @@
+## Wake the internal microphone once at login, after the no-suspend rule is in
+## place, so the one railed resume happens before the first dictation and the
+## source then stays idle instead of suspended.
+## Install to ~/.config/systemd/user/, run `systemctl --user daemon-reload` and
+## `systemctl --user enable internal-mic-warmup.service`.
+
+[Unit]
+Description=Wake the internal microphone once so it is idle, not suspended, before dictation
+Documentation=https://voxtype.io
+After=pipewire.service wireplumber.service graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 2
+ExecStart=/usr/bin/bash -c 'timeout 4 /usr/bin/parec --format=s16le --rate=16000 --channels=1 --device=alsa_input.pci-0000_c1_00.6.analog-stereo >/dev/null 2>&1 || true'
+
+[Install]
+WantedBy=graphical-session.target

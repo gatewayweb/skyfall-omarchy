@@ -47,6 +47,17 @@ in the panel does the same with the mouse. Outside Skyfall, dictation keeps work
 up: hold Right Alt or press Alt+Space, and the words are typed where you are typing. Nothing is sent
 to a server.
 
+**If Voxtype shows a moving waveform but transcribes nothing:** on some laptops (the Realtek ALC295
+here) the microphone rails at full scale for about a second when PipeWire resumes it from idle
+suspend. Voxtype opens the mic and starts recording at once, so speech in that first second becomes
+DC and Whisper judges the take "no speech". Keeping the mic source awake fixes it: a WirePlumber
+rule with `session.suspend-timeout-seconds = 0` for the input's `node.name` (find it with
+`pactl list short sources`), plus a oneshot user service after `wireplumber.service` that runs a
+short `parec` capture once at login so the source settles to idle before the first dictation.
+Both live in `~/.config/wireplumber/wireplumber.conf.d/internal-mic-no-suspend.conf` and
+`~/.config/systemd/user/internal-mic-warmup.service` on this machine; copies are in
+`linux/quirks/realtek-alc295-mic/`.
+
 **Web pages.** Chrome, Chromium and Brave only describe their pages to other programs when they are
 started with `--force-renderer-accessibility`. Without it Skyfall sees the browser's own buttons
 and has to read the page from a picture. `bin/install --browsers` adds the flag to
