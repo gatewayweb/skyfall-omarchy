@@ -76,7 +76,7 @@ Panel {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   Link { id: link }
-  Dictation { id: dictation }
+  Dictation { id: dictation; watching: root.opened }
 
   Connections {
     target: link
@@ -198,9 +198,18 @@ Panel {
         }
       }
 
+      // The backend's stop has finished. For Hex that is after the paste, so
+      // the words may arrive later than the state change did.
+      function dictationFinished() {
+        if (!root.opened || !field.visible) return
+        dictationPending = true
+        settle.restart()
+      }
+
       Connections {
         target: dictation
         function onPhaseChanged() { content.dictationChanged() }
+        function onStopped() { content.dictationFinished() }
       }
 
       Timer {
@@ -225,15 +234,17 @@ Panel {
             content.heardDictation = false
             content.dictationPending = false
             settle.stop()
+            dictation.reset()
             return
           }
           field.text = ""
           root.recall = -1
+          content.beforeDictation = ""
+          content.dictationPending = false
+          settle.stop()
           // A recording that began before the panel opened still counts.
-          if (dictation.listening) {
-            content.beforeDictation = ""
-            content.heardDictation = true
-          }
+          content.heardDictation = dictation.listening
+          dictation.pollNow()
           Qt.callLater(function() { content.first().forceActiveFocus() })
         }
       }
@@ -254,7 +265,7 @@ Panel {
           visible: !link.busy
           placeholderText: root.phase === "question" ? strings.t("answer") : strings.t("ask")
           maximumLength: 4000
-          // wtype types one key at a time, after voxtype is idle again.
+          // A backend may type one key at a time, or paste after it is idle.
           onTextChanged: if (settle.running) settle.restart()
           Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

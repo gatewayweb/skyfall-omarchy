@@ -7,8 +7,8 @@
 # --hotkeys   Super+Ctrl+Y opens the panel, Super+Ctrl+Alt+Y stops Skyfall
 #             (~/.config/hypr/bindings.lua)
 # --dictation hold Super+Ctrl+Shift+Y to open the panel and speak; needs
-#             Omarchy's dictation (omarchy install dictation voxtype). The
-#             panel also has a mic button while Voxtype runs.
+#             Omarchy's dictation (omarchy install dictation voxtype|hex|
+#             superwhisper). The panel also has a mic button while it runs.
 # --browsers  lets Chrome, Chromium and Brave show their pages to Skyfall
 #             (~/.config/*-flags.conf); they have to be started again
 # --model ID  downloads a model and chooses it: `skyfall models` lists them
@@ -42,10 +42,14 @@ if ((${#missing[@]})); then
   echo "Skyfall needs a few packages first:  omarchy pkg add ${missing[*]} tesseract-data-eng" >&2
   exit 1
 fi
-if ((dictation)) && ! command -v voxtype >/dev/null; then
-  echo "Dictation is Omarchy's Voxtype, which is not installed yet:" >&2
-  echo "  omarchy install dictation voxtype" >&2
-  exit 1
+if ((dictation)); then
+  dictation_backend=$(omarchy-default-dictation 2>/dev/null || true)
+  if ! command -v omarchy-dictation >/dev/null || [[ -z $dictation_backend ]] ||
+    ! command -v "$dictation_backend" >/dev/null; then
+    echo "Dictation is Omarchy's, and no backend is installed and chosen yet:" >&2
+    echo "  omarchy install dictation voxtype    (or hex, or superwhisper)" >&2
+    exit 1
+  fi
 fi
 
 install -Dm755 "$root/build/skyfall" "$program.new"

@@ -31,12 +31,13 @@ bin/install --hotkeys --model gemma-4-e2b    # downloads 4.3 GB
 
 `bin/uninstall` takes it all back; with `--models` the downloads go, too.
 
-**Voice.** Skyfall uses Omarchy's dictation, [Voxtype](https://voxtype.io), which recognises speech
-on this machine. Install it first (it asks for your password and downloads a small speech model),
+**Voice.** Skyfall uses Omarchy's dictation: whichever backend is chosen with
+`omarchy default dictation` — [Voxtype](https://voxtype.io), Hex or Superwhisper — through
+`omarchy-dictation`. Install one first (it asks for your password and may download a speech model),
 then add the voice key:
 
 ```sh
-omarchy install dictation voxtype
+omarchy install dictation voxtype    # or hex, or superwhisper
 bin/install --dictation
 ```
 
@@ -138,7 +139,8 @@ the GPU (base.en, about 0.15 s a sentence), words typed into the panel, sent whe
 cancelled dictation left unsent, text typed before speaking kept, and the helper behind
 Super+Ctrl+Shift+Y. The physical microphone and the Super+Ctrl+Shift+Y chord itself were not pressed
 by hand: the key was checked in Hyprland's registered binds, and the helper it runs was tested
-directly.
+directly. Hex and Superwhisper were exercised with stand-in programs answering like their documented
+status and stop commands, through Omarchy's own adapters, but not with those apps installed.
 
 **Only tested in simulation:** the 974 automatic tests, upstream's and new ones, and the 52 whole
 tasks above.

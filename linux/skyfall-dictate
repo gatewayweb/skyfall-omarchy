@@ -3,18 +3,30 @@
 #   skyfall-dictate start   opens the panel and starts Omarchy's dictation
 #   skyfall-dictate stop    stops it; the panel sends the request itself
 #
-# Dictation is Voxtype (omarchy install dictation voxtype). What was said is
-# typed into the panel's field, and the panel sends it once the typing ends.
+# Dictation is whichever backend Omarchy chose (`omarchy default dictation`):
+# Voxtype, Hex or Superwhisper. What was said is typed or pasted into the
+# panel's field, and the panel sends it once the words have landed.
 set -uo pipefail
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+finished=$runtime/skyfall/dictation-finished
+
 case "${1:-}" in
 start)
   omarchy-shell -q gatewayweb.skyfall open
-  command -v voxtype >/dev/null && voxtype record start
+  if command -v omarchy-dictation >/dev/null; then
+    omarchy-dictation start
+  elif command -v voxtype >/dev/null; then
+    voxtype record start
+  fi
   ;;
 stop)
-  if command -v voxtype >/dev/null && [[ $(voxtype status 2>/dev/null) != "stopped" ]]; then
+  if command -v omarchy-dictation >/dev/null; then
+    omarchy-dictation stop
+  elif command -v voxtype >/dev/null && [[ $(voxtype status 2>/dev/null) != "stopped" ]]; then
     voxtype record stop
   fi
+  # The panel watches this and sends what is in its field once it settles.
+  mkdir -p "$runtime/skyfall" && date +%s%N >"$finished"
   ;;
 *)
   echo "Usage: skyfall-dictate <start|stop>" >&2
