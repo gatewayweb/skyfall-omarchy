@@ -39,6 +39,16 @@ which makes a good starting point for our training script.
 The lesson for this fork: tuning clearly fixes **routing** (decline, ask, press, answer), **`none`**
 decisions and **verification**; pointing on screenshots is a separate, harder vision problem.
 
+**Not planner failures, seen on nyx (December 30, 2026).** Chrome had been started without
+`--force-renderer-accessibility`, so `skyfall ax-dump` showed 0 elements; "Search for a new computer
+monitor" and "filter to LG" on Amazon became Ctrl+F (the browser's Find) because Skyfall could not
+see the page's search box or LG filter, while "search amazon for computer monitors" worked through
+the deterministic URL table. "Install t3 code" has no handler at all: Skyfall only clicks, types,
+presses, scrolls and opens, so package installation is a deterministic order to add, not a planner
+skill a LoRA can teach. Enable the browser flag (README) before recording Chrome trees or blaming
+the planner. The pointer here was also switched from `holo-3.1-0.8b` to `holo-3.1-4b`, which costs
+no training.
+
 ## Options, in order
 
 1. **LoRA on the Gemma 4 E2B text decoder** — recommended first move.

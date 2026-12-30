@@ -47,9 +47,16 @@ in the panel does the same with the mouse. Outside Skyfall, dictation keeps work
 up: hold Right Alt or press Alt+Space, and the words are typed where you are typing. Nothing is sent
 to a server.
 
-**If Voxtype shows a moving waveform but transcribes nothing:** on some laptops (the Realtek ALC295
-here) the microphone rails at full scale for about a second when PipeWire resumes it from idle
-suspend. Voxtype opens the mic and starts recording at once, so speech in that first second becomes
+**If Voxtype shows a moving waveform but transcribes nothing:** check the microphone is not switched
+off first. On a Framework Laptop 13 the physical microphone privacy switch sits to the left of the
+webcam; while it is red/disconnected the codec still exposes a noise-only input, so the waveform
+moves but Whisper hears no speech. `framework_tool --privacy` (package `framework-system`) reports
+Microphone and Camera as Connected or Disconnected. On this Framework 13 the internal-mic route
+also clips room tone at 100% (Capture +30 dB plus Internal Mic Boost +30 dB = +60 dB); 35%
+(Capture +30 dB, Boost 0) gives clean speech.
+
+On some laptops (the Realtek ALC295 here) the microphone also rails at full scale for about a second
+when PipeWire resumes it from idle suspend. Voxtype opens the mic and starts recording at once, so speech in that first second becomes
 DC and Whisper judges the take "no speech". Keeping the mic source awake fixes it: a WirePlumber
 rule with `session.suspend-timeout-seconds = 0` for the input's `node.name` (find it with
 `pactl list short sources`), plus a oneshot user service after `wireplumber.service` that runs a
