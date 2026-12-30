@@ -36,8 +36,68 @@ private let wellKnownSites: [String: String] = [
     "hacker news": "https://news.ycombinator.com",
 ]
 
+/// Sites people name without a domain, tried only after no installed app has
+/// the name, so "open amazon" opens amazon.com while "open slack" still opens
+/// a Slack app when one is installed.
+private let bareSiteAddresses: [String: String] = [
+    "amazon": "https://www.amazon.com",
+    "gmail": "https://mail.google.com",
+    "reddit": "https://www.reddit.com",
+    "facebook": "https://www.facebook.com",
+    "instagram": "https://www.instagram.com",
+    "netflix": "https://www.netflix.com",
+    "ebay": "https://www.ebay.com",
+    "apple": "https://www.apple.com",
+    "icloud": "https://www.icloud.com",
+    "microsoft": "https://www.microsoft.com",
+    "bing": "https://www.bing.com",
+    "yahoo": "https://www.yahoo.com",
+    "spotify": "https://open.spotify.com",
+    "twitch": "https://www.twitch.tv",
+    "huggingface": "https://huggingface.co",
+    "hugging face": "https://huggingface.co",
+    "cnn": "https://www.cnn.com",
+    "bbc": "https://www.bbc.com",
+    "nytimes": "https://www.nytimes.com",
+    "new york times": "https://www.nytimes.com",
+    "claude": "https://claude.ai",
+    "anthropic": "https://www.anthropic.com",
+    "chatgpt": "https://chatgpt.com",
+    "openai": "https://openai.com",
+    "paypal": "https://www.paypal.com",
+    "dropbox": "https://www.dropbox.com",
+    "notion": "https://www.notion.so",
+    "slack": "https://app.slack.com",
+    "figma": "https://www.figma.com",
+    "booking": "https://www.booking.com",
+    "airbnb": "https://www.airbnb.com",
+    "whatsapp": "https://web.whatsapp.com",
+    "discord": "https://discord.com",
+    "pinterest": "https://www.pinterest.com",
+    "tiktok": "https://www.tiktok.com",
+    "walmart": "https://www.walmart.com",
+    "etsy": "https://www.etsy.com",
+    "linkedin": "https://www.linkedin.com",
+    "gitlab": "https://gitlab.com",
+    "allegro": "https://allegro.pl",
+    "maps": "https://www.google.com/maps",
+    "google maps": "https://www.google.com/maps",
+    "google drive": "https://drive.google.com",
+    "google docs": "https://docs.google.com",
+    "google calendar": "https://calendar.google.com",
+    "google translate": "https://translate.google.com",
+]
+
+/// The https address of a site named without a domain ("amazon"), or nil
+/// when the name is not one Skyfall knows.
+public func knownSiteURL(_ name: String) -> String? {
+    let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return (wellKnownSites[key] ?? bareSiteAddresses[key]).flatMap(validateHTTPURL)
+}
+
 private let searchTemplates: [(names: [String], template: String)] = [
     (["github"], "https://github.com/search?q=%@"),
+    (["amazon"], "https://www.amazon.com/s?k=%@"),
     (["youtube"], "https://www.youtube.com/results?search_query=%@"),
     (["google", "the web", "the internet", "online"], "https://www.google.com/search?q=%@"),
     (["wikipedia"], "https://en.wikipedia.org/w/index.php?search=%@"),

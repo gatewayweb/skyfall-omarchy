@@ -491,8 +491,13 @@ func instantPlan(_ args: ActArgs, elements: [Element], keymap: Keymap?, frontApp
         for command in commands {
             if case .open(let names) = command {
                 for name in names {
-                    guard let app = heardApp(name, elements: elements) else { return nil }
-                    steps.append(.open(app: app))
+                    if let app = heardApp(name, elements: elements) {
+                        steps.append(.open(app: app))
+                    } else if let site = knownSiteURL(name) {
+                        steps.append(.openURL(url: site, browser: nil))
+                    } else {
+                        return nil
+                    }
                 }
             } else {
                 guard let more = instantStep(command, elements: elements, keymap: keymap, frontApp: frontApp)
@@ -517,6 +522,10 @@ func instantPlan(_ args: ActArgs, elements: [Element], keymap: Keymap?, frontApp
                 // "open calculator and quit safari": the quit verb resolves
                 // left to right like the open names.
                 steps.append(contentsOf: quit)
+            } else if let site = knownSiteURL(name) {
+                // No app has this name, but it is a site people say without
+                // a domain: "open amazon" opens amazon.com.
+                steps.append(.openURL(url: site, browser: nil))
             } else {
                 stopIndex = index
                 break
@@ -2271,24 +2280,31 @@ func routeTurn(
                 frontApp: frontApp, totalStarted: totalStarted
             )
         }
-        var apps: [AppRef] = []
+        var actions: [PlannedAction?] = Array(repeating: nil, count: names.count)
         var firstUnresolved: String?
-        for name in names {
+        var firstUnresolvedIndex: Int?
+        for (index, name) in names.enumerated() {
             switch AppIndex.shared.resolveHeard(name) {
             case .found(let app):
-                apps.append(app)
+                actions[index] = .open(app: app)
             case .ambiguous(let candidates):
-                apps.append(candidates[0])
+                actions[index] = .open(app: candidates[0])
                 firstUnresolved = name
+                firstUnresolvedIndex = index
             case .none:
-                firstUnresolved = name
+                if let site = knownSiteURL(name) {
+                    actions[index] = .openURL(url: site, browser: nil)
+                } else {
+                    firstUnresolved = name
+                    firstUnresolvedIndex = index
+                }
             }
         }
-        if firstUnresolved != nil {
+        if firstUnresolved != nil, let index = firstUnresolvedIndex {
             let reply = try model.generate(routePrompt(route, task: args.task, summary: summary), maxTokens: 24)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if case .found(let app) = AppIndex.shared.resolve(reply) {
-                if apps.isEmpty { apps = [app] } else { apps[0] = app }
+                actions[index] = .open(app: app)
                 firstUnresolved = nil
             }
         }
@@ -2298,8 +2314,8 @@ func routeTurn(
             timings: timings, note: note
         )
         result.route = route.rawValue
-        if firstUnresolved == nil, !apps.isEmpty {
-            result.actions = apps.map { .open(app: $0) }
+        if firstUnresolved == nil, actions.contains(where: { $0 != nil }) {
+            result.actions = actions.compactMap { $0 }
         } else if asksToBeTold(args.task) {
             return try routeTurn(
                 .answer, model, args: args, elements: elements,

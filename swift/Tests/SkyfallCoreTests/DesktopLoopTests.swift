@@ -30,6 +30,17 @@ struct URLParseTests {
         let parsed = parseOpenURL("search for attention on arxiv")
         #expect(parsed?.url.contains("arxiv.org") == true)
         #expect(parsed?.url.contains("attention") == true)
+        let amazon = parseOpenURL("search amazon for headphones")
+        #expect(amazon?.url.hasPrefix("https://www.amazon.com/s?k=") == true)
+        #expect(amazon?.url.contains("headphones") == true)
+    }
+
+    @Test func knownSitesForBareNames() {
+        #expect(knownSiteURL("amazon") == "https://www.amazon.com")
+        #expect(knownSiteURL("Amazon") == "https://www.amazon.com")
+        #expect(knownSiteURL("slack") == "https://app.slack.com")
+        #expect(knownSiteURL("folio") == nil)
+        #expect(knownSiteURL("not a site") == nil)
     }
 
     @Test("The browser an address is asked for in", arguments: [

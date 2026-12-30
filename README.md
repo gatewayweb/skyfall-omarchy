@@ -71,6 +71,8 @@ Some requests that work:
 
 - *go to workspace 3*, *turn the volume down*, *turn on night light*, *click the wifi icon in the bar*
 - *open the calculator*, *close this window*, *make this window full screen*
+- *open amazon*, *open reddit*, *search amazon for headphones*: a well-known site named without a
+  domain opens in the default browser when no installed app has that name
 - *click on contact*, *type Ada Lovelace in the name field, tick the newsletter box and click save draft*
 - *set the language to French*, *sort by price*, *scroll to the bottom*
 - *what is the total?*, *show me where the help button is*

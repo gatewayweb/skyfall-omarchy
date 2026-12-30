@@ -534,6 +534,32 @@ struct InstantStepTests {
         #expect(plan?.note?.contains("add 2 and 2") == true)
     }
 
+    @Test func bareSiteNameOpensSiteWhenNoAppMatches() {
+        // "open amazon": no app has that name, and it is a known site.
+        let plan = instantPlan(actArgs("open amazon"), elements: [], keymap: nil, frontApp: nil)
+        #expect(plan?.continues == false)
+        #expect(plan?.steps.count == 1)
+        if case .openURL(let url, let browser)? = plan?.steps.first {
+            #expect(url == "https://www.amazon.com")
+            #expect(browser == nil)
+        } else {
+            Issue.record("bare site name did not produce an openURL step: \(String(describing: plan))")
+        }
+        // A site after another command parses as a compound and opens too.
+        let compound = instantPlan(actArgs("scroll down and open amazon"), elements: [], keymap: nil, frontApp: nil)
+        #expect(compound?.steps.count == 2)
+        if case .openURL(let url, _)? = compound?.steps.last {
+            #expect(url == "https://www.amazon.com")
+        } else {
+            Issue.record("compound bare site did not produce an openURL step")
+        }
+        // An installed app keeps its name: "open maps" is the Maps app.
+        let maps = instantPlan(actArgs("open maps"), elements: [], keymap: nil, frontApp: nil)
+        if case .open? = maps?.steps.first { } else {
+            Issue.record("open maps did not resolve to the Maps app")
+        }
+    }
+
     @Test func quitPlanOpensThenQuits() {
         // A quit naming a background app opens it, then quits.
         let plan = instantPlan(actArgs("quit calculator"), elements: [], keymap: nil, frontApp: nil)
