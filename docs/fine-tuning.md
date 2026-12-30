@@ -43,11 +43,11 @@ decisions and **verification**; pointing on screenshots is a separate, harder vi
 `--force-renderer-accessibility`, so `skyfall ax-dump` showed 0 elements; "Search for a new computer
 monitor" and "filter to LG" on Amazon became Ctrl+F (the browser's Find) because Skyfall could not
 see the page's search box or LG filter, while "search amazon for computer monitors" worked through
-the deterministic URL table. "Install t3 code" has no handler at all: Skyfall only clicks, types,
-presses, scrolls and opens, so package installation is a deterministic order to add, not a planner
-skill a LoRA can teach. Enable the browser flag (README) before recording Chrome trees or blaming
-the planner. The pointer here was also switched from `holo-3.1-0.8b` to `holo-3.1-4b`, which costs
-no training.
+the deterministic URL table. Installing is a deterministic order too, not a planner skill a LoRA
+can teach: "install t3 code" now resolves through Omarchy's own install menu catalog and package
+names through `omarchy-pkg-add` or `omarchy-pkg-aur-add` (README). Enable the browser flag (README)
+before recording Chrome trees or blaming the planner. The pointer here was also switched from
+`holo-3.1-0.8b` to `holo-3.1-4b`, which costs no training.
 
 ## Options, in order
 
@@ -73,10 +73,10 @@ no training.
 3. **E4B with the same recipe** if E2B cannot reach the accuracy wanted. More VRAM and slower.
 4. **Full fine-tuning or QAT-aware training on the mobile weights** — only for matching upstream
    exactly; much more work, not needed for a first Omarchy model.
-5. **No training at all** — deterministic orders in `DesktopOrders.swift` already handle most
-   fixed desktop commands, and the published E2B is decent. Tuning pays off on the requests that
-   fall through to the model: Omarchy app names and controls, dictated phrasing, and saying "no" /
-   "ask" / "none" instead of guessing.
+5. **No training at all** — deterministic orders in `DesktopOrders.swift` and the Omarchy install
+   catalog already handle most fixed desktop commands, and the published E2B is decent. Tuning pays
+   off on the requests that fall through to the model: Omarchy app names and controls, dictated
+   phrasing, and saying "no" / "ask" / "none" instead of guessing.
 
 ## Data
 

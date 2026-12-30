@@ -140,7 +140,9 @@ package enum LinuxApps {
 
     /// True for what `place` gives, which is not an application.
     package static func isDesktop(_ bundleId: String?) -> Bool {
-        bundleId.map { $0.hasPrefix("omarchy.do.") || $0.hasPrefix("omarchy.menu.") } ?? false
+        bundleId.map {
+            $0.hasPrefix("omarchy.do.") || $0.hasPrefix("omarchy.menu.") || $0.hasPrefix("omarchy.install.")
+        } ?? false
     }
 
     static func place(for word: String) -> AppRef? {
@@ -175,6 +177,14 @@ package enum LinuxApps {
         return id
     }
     #endif
+
+    /// True for a synthetic install order that really installs something:
+    /// a catalog installer or a package. Pickers and install-menu pages are
+    /// navigation, not installs, and stay reversible.
+    package static func isInstallOrder(_ bundleId: String?) -> Bool {
+        guard let id = bundleId?.lowercased() else { return false }
+        return id.hasPrefix("omarchy.install.curated.") || id.hasPrefix("omarchy.install.pkg.")
+    }
 }
 
 /// True when the keys mean "close this window": ⌘Q, and ⌘W in an application

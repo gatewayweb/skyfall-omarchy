@@ -91,6 +91,8 @@ Some requests that work:
 - *open the calculator*, *close this window*, *make this window full screen*
 - *open amazon*, *open reddit*, *search amazon for headphones*: a well-known site named without a
   domain opens in the default browser when no installed app has that name
+- *install t3 code*, *install chrome*, *install vs code*, *install jq*, *install packages*,
+  *install from the AUR*, *install apps*
 - *click on contact*, *type Ada Lovelace in the name field, tick the newsletter box and click save draft*
 - *set the language to French*, *sort by price*, *scroll to the bottom*
 - *what is the total?*, *show me where the help button is*
@@ -98,6 +100,19 @@ Some requests that work:
 What is asked of the desktop itself is a fixed list of orders and needs no model. The rest goes
 through upstream's cascade: rules first, then the model picks a control from the list the app gives
 to screen readers, and a picture is looked at only when that list has no answer.
+
+**Installing software.** *install t3 code*, *install chrome* or *install vs code* runs the same
+installer row Omarchy's install menu has, read live from
+`/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc` and the user extension
+`~/.config/omarchy/extensions/omarchy-menu.jsonc`. *install jq* installs an Arch package: from the
+official repositories with `omarchy-pkg-add` when `pacman -Si` finds it, otherwise from the AUR with
+`omarchy-pkg-aur-add`. Say *install jq from the AUR* to force the AUR, or *install package jq* to
+force a package name. *install packages* opens Omarchy's package picker and *install from the AUR* its
+AUR picker; *install apps* opens the install page of the menu. Software that is already installed
+answers instead of running, and `reinstall <installer>` reruns a curated installer even when Omarchy
+marks it installed. Every real install, curated or package, asks for confirmation first; opening a
+menu page or picker does not install anything by itself. A name shared by two installers (*install
+claude*) is asked about, and an unknown multi-word name is declined.
 
 ## Models
 
@@ -162,6 +177,13 @@ by hand: the key was checked in Hyprland's registered binds, and the helper it r
 directly. Hex and Superwhisper were exercised with stand-in programs answering like their documented
 status and stop commands, through Omarchy's own adapters, but not with those apps installed.
 
+**Installs, tested in simulation and in previews only:** the menu catalog parser, name matching,
+link validation and request resolution are covered by unit tests, and `skyfall act` previews resolve
+the install examples above to the expected Omarchy actions. A live curated install, a live package
+install and driving Omarchy's fzf pickers from Skyfall were not run. The T3 Code installer was
+deliberately not run: `omarchy-install-ai-t3-code` downloads the AppImage, themes it and replaces or
+migrates the existing npm install on this machine.
+
 **Only tested in simulation:** the 974 automatic tests, upstream's and new ones, and the 52 whole
 tasks above.
 
@@ -172,8 +194,9 @@ than AMD's.
 
 - It asks for each app: only show me, once, or always. Only the panel in Omarchy's bar can answer:
   another program that speaks to Skyfall's socket is refused.
-- Sending, deleting and buying are always confirmed, also in the apps you allowed. So is a place
-  that was found by eye with a model not trained for it: the pointer is put there, and you say yes or no.
+- Sending, deleting and buying are always confirmed, also in the apps you allowed. So is installing
+  a package or running an Omarchy installer. So is a place that was found by eye with a model not
+  trained for it: the pointer is put there, and you say yes or no.
 - It never clicks or types in a password manager or a password field, and refuses `rm -rf`, `sudo`
   and downloads piped into a shell. Other commands in a terminal are confirmed.
 - Its own card is never in the pictures it looks at.

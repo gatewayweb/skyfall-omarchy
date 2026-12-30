@@ -444,6 +444,9 @@ private func belowHundred(_ words: ArraySlice<String>) -> Int? {
 
 /// The instant layer for one request; `nil` falls through to rule matching.
 func instantPlan(_ args: ActArgs, elements: [Element], keymap: Keymap?, frontApp: FrontAppInfo?) -> InstantPlan? {
+    #if os(Linux)
+    if let install = omarchyInstallPlan(args.task) { return install }
+    #endif
     if let arithmetic = arithmeticInstantPlan(args.task, elements: elements) {
         return arithmetic
     }

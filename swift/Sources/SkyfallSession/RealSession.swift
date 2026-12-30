@@ -280,7 +280,8 @@ private func stepTitle(_ action: PlannedAction) -> String {
     case .type(let text, _): return "Type \"\(text)\""
     case .scroll(let direction, _, _): return "Scroll \(direction.rawValue)"
     case .drag: return "Draw"
-    case .open(let app): return "Open \(app.name)"
+    case .open(let app):
+        return LinuxApps.isInstallOrder(app.bundleId) ? "Install \(app.name)" : "Open \(app.name)"
     case .openURL(let url, _): return "Open \(url)"
     case .point(_, _, _, let target): return "Point at \(target)"
     case .highlight(let text, _, _, _, _): return "Highlight \(text)"
@@ -351,7 +352,8 @@ private func livePerformedSummary(_ action: PlannedAction) -> String {
     case .scroll(let direction, let amount, _):
         return "scroll \(direction.rawValue) \(amount)"
     case .drag(let lines, _): return "draw \(lines.count) line\(lines.count == 1 ? "" : "s")"
-    case .open(let app): return "open \(app.name)"
+    case .open(let app):
+        return LinuxApps.isInstallOrder(app.bundleId) ? "install \(app.name)" : "open \(app.name)"
     case .openURL(let url, let browser):
         if let browser { return "open \(url) in \(browser.name)" }
         return "open \(url)"
@@ -372,7 +374,9 @@ private func actionSummary(_ action: PlannedAction) -> String {
     case .type(let text, _): return "Proposed: type \"\(text)\""
     case .scroll(let direction, _, _): return "Proposed: scroll \(direction.rawValue)"
     case .drag: return "Proposed: draw"
-    case .open(let app): return "Proposed: open \(app.name)"
+    case .open(let app):
+        return LinuxApps.isInstallOrder(app.bundleId)
+            ? "Proposed: install \(app.name)" : "Proposed: open \(app.name)"
     case .openURL(let url, _): return "Proposed: open \(url)"
     case .point(_, _, _, let target): return "Proposed: point at \(target)"
     case .highlight(let text, _, _, _, _): return "Proposed: highlight \(text)"
@@ -3290,6 +3294,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     private func liveActionIsIrreversible(
         _ action: PlannedAction, task: String, frontAppName: String?, pid: Int32, forAgent: Bool
     ) -> Bool {
+        if case .open(let app) = action, LinuxApps.isInstallOrder(app.bundleId) { return true }
         if forAgent {
             return SkyfallCore.agentStepNeedsConfirmation(
                 action, frontAppName: frontAppName, bundleId: bundleIdentifier(pid: pid),
@@ -3437,6 +3442,9 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         case .drag(_, let element):
             return ConfirmationDetails(action: "Draw", target: "in \"\(element.label.prefix(40))\"", app: app)
         case .open(let appRef):
+            if LinuxApps.isInstallOrder(appRef.bundleId) {
+                return ConfirmationDetails(action: "Install", target: appRef.name, app: "Omarchy")
+            }
             return ConfirmationDetails(action: "Open", target: appRef.name, app: app)
         case .openURL(let url, _):
             return ConfirmationDetails(action: "Open", target: url, app: app)
@@ -3458,7 +3466,9 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         case .type(let text, _): return "Typing \"\(text)\"…"
         case .scroll(let direction, _, _): return "Scrolling \(direction.rawValue)…"
         case .drag: return "Drawing…"
-        case .open(let app): return "Opening \(app.name)…"
+        case .open(let app):
+            return LinuxApps.isInstallOrder(app.bundleId)
+                ? "Installing \(app.name)…" : "Opening \(app.name)…"
         case .openURL(let url, _): return "Opening \(url)…"
         case .point(_, _, _, let target): return "Pointing at \(target)…"
         case .highlight(let text, _, _, _, _): return "Highlighting \(text)…"

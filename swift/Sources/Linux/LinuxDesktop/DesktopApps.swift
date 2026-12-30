@@ -163,6 +163,9 @@ public enum DesktopApps {
 
     @discardableResult
     public static func open(_ link: String) -> Bool {
+        if link.hasPrefix(OmarchyInstall.scheme + ":") {
+            return OmarchyInstall.open(link)
+        }
         if link.hasPrefix(menuScheme + ":") {
             return HostCommand.start(["omarchy-menu", "summon", String(link.dropFirst(menuScheme.count + 1))])
         }

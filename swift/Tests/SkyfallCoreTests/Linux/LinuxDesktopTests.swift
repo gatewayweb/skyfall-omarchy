@@ -61,6 +61,14 @@ import Testing
     func desktop() {
         #expect(LinuxApps.isDesktop("omarchy.do.volume.raise"))
         #expect(LinuxApps.isDesktop("omarchy.menu.setup"))
+        #expect(LinuxApps.isDesktop("omarchy.install.curated.ai.desktop.t3-code"))
+        #expect(LinuxApps.isDesktop("omarchy.install.pkg.jq"))
+        #expect(LinuxApps.isDesktop("omarchy.install.picker.packages"))
+        #expect(LinuxApps.isInstallOrder("omarchy.install.curated.ai.desktop.t3-code"))
+        #expect(LinuxApps.isInstallOrder("omarchy.install.pkg.jq"))
+        #expect(!LinuxApps.isInstallOrder("omarchy.install.picker.packages"))
+        #expect(!LinuxApps.isInstallOrder("omarchy.menu.install"))
+        #expect(!LinuxApps.isInstallOrder(nil))
         #expect(!LinuxApps.isDesktop("org.omarchy.btop"))
         #expect(!LinuxApps.isDesktop(nil))
     }
@@ -295,3 +303,464 @@ private final class SureOfAnything: Model, @unchecked Sendable {
     }
 }
 #endif
+
+private let omarchyInstallFixture = #"""
+{
+  // Comments and trailing commas are part of the menu's JSONC.
+  "install.package": {"label":"Package","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-install"},
+  "install.aur": {"label":"AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-aur-install"},
+  "install.browser": {"label":"Browser"},
+  "install.browser.chrome": {
+    "label":"Chrome",
+    "disabled":"omarchy-pkg-present google-chrome",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chrome'",
+  },
+  "install.browser.chromium": {
+    "label":"Chromium",
+    "disabled":"omarchy-pkg-present chromium",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chromium'",
+  },
+  "install.webapp": {"label":"Web App","action":"omarchy-launch-floating-terminal-with-presentation omarchy-webapp-install"},
+  "install.style.theme": {"label":"Theme","action":"omarchy-launch-floating-terminal-with-presentation omarchy-theme-install"},
+  "install.style.font": {"label":"Font"},
+  "install.style.font.fira": {
+    "label":"Fira Code",
+    "action":"omarchy-install-font 'Fira Code' ttf-firacode-nerd 'FiraCode Nerd Font'",
+  },
+  "install.ai.desktop.t3-code": {
+    "label":"T3 Code",
+    "disabled":"[[ -f \"$HOME/.local/share/t3code/T3-Code.AppImage\" ]]",
+    "action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-t3-code",
+  },
+  "install.ai.desktop.claude": {
+    "label":"Claude Desktop",
+    "when":"omarchy-region-global",
+    "disabled":"omarchy-pkg-present claude-desktop",
+    "action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-claude",
+  },
+  "install.ai.cli.claude": {
+    "label":"Claude Code",
+    "disabled":"omarchy-pkg-present claude-code",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-ai-cli claude'",
+  },
+  "install.ai.desktop.chatgpt": {
+    "label":"ChatGPT Desktop",
+    "disabled":"omarchy-pkg-present openai-codex-desktop",
+    "action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-chatgpt",
+  },
+  "install.ai.cli.codex": {
+    "label":"Codex",
+    "disabled":"omarchy-pkg-present openai-codex",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-ai-cli codex'",
+  },
+  "install.editor.vscode": {
+    "label":"VSCode",
+    "disabled":"omarchy-pkg-present visual-studio-code-bin",
+    "action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-vscode",
+  },
+  "install.cli.github": {
+    "label":"GitHub",
+    "disabled":"omarchy-pkg-present github-cli",
+    "action":"omarchy-launch-floating-terminal-with-presentation omarchy-pkg-add-curated github-cli",
+  },
+  "install.ai.cli.copilot": {
+    "label":"GitHub Copilot",
+    "disabled":"omarchy-pkg-present github-copilot-cli",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-ai-cli copilot'",
+  },
+  "install.service.bitwarden": {
+    "label":"Bitwarden",
+    "disabled":"omarchy-pkg-present bitwarden",
+    "action":"omarchy-install-and-launch Bitwarden 'bitwarden bitwarden-cli' bitwarden",
+  },
+  "install.gaming.retro-launcher": {"label":"RetroArch Game Launcher","action":"omarchy-games-retro-install"},
+  "install.windows": {
+    "label":"Windows",
+    "when":"omarchy-hw-x86",
+    "disabled":"[[ -f $HOME/.local/share/applications/windows-vm.desktop ]]",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm install'",
+  },
+  "install.development.go": {
+    "label":"Go",
+    "disabled":"[[ -d $HOME/.local/share/mise/installs/go ]]",
+    "action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-dev-env go'",
+  },
+}
+"""#
+
+private func omarchyFixture() throws -> OmarchyInstallCatalog {
+    try #require(OmarchyInstall.parse(jsonc: omarchyInstallFixture))
+}
+
+@Suite struct OmarchyInstallCatalogTests {
+    private func matchedID(_ query: String, in catalog: OmarchyInstallCatalog) -> String? {
+        guard case .entry(let entry) = catalog.match(query) else { return nil }
+        return entry.id
+    }
+
+    @Test("The menu's JSONC is read, and installer rows carry their package names")
+    func parsing() throws {
+        let catalog = try omarchyFixture()
+        let t3 = try #require(catalog.entry(id: "install.ai.desktop.t3-code"))
+        #expect(t3.label == "T3 Code")
+        #expect(t3.action == "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-t3-code")
+        #expect(t3.disabled == "[[ -f \"$HOME/.local/share/t3code/T3-Code.AppImage\" ]]")
+        let fira = try #require(catalog.entry(id: "install.style.font.fira"))
+        #expect(fira.packageNames == ["ttf-firacode-nerd"])
+        let bitwarden = try #require(catalog.entry(id: "install.service.bitwarden"))
+        #expect(Set(bitwarden.packageNames) == ["bitwarden", "bitwarden-cli"])
+        let chrome = try #require(catalog.entry(id: "install.browser.chrome"))
+        #expect(chrome.packageNames == ["google-chrome"])
+        #expect(catalog.entry(id: "install.gaming.retro-launcher")?.packageNames == [])
+        // A row without an action is a submenu, not something to run.
+        #expect(catalog.entry(id: "install.browser")?.isAction == false)
+    }
+
+    @Test("Spoken names find their Omarchy installer row", arguments: [
+        ("t3 code", "install.ai.desktop.t3-code"),
+        ("t3", "install.ai.desktop.t3-code"),
+        ("t3code", "install.ai.desktop.t3-code"),
+        ("google chrome", "install.browser.chrome"),
+        ("chrome", "install.browser.chrome"),
+        ("vs code", "install.editor.vscode"),
+        ("visual studio code", "install.editor.vscode"),
+        ("chat gpt", "install.ai.desktop.chatgpt"),
+        ("claude code", "install.ai.cli.claude"),
+        ("claude desktop", "install.ai.desktop.claude"),
+        ("github", "install.cli.github"),
+        ("github cli", "install.cli.github"),
+        ("fira code", "install.style.font.fira"),
+        ("fonts", "install.style.font"),
+        ("web apps", "install.webapp"),
+        ("themes", "install.style.theme"),
+    ])
+    func matching(query: String, id: String) throws {
+        let catalog = try omarchyFixture()
+        #expect(matchedID(query, in: catalog) == id)
+    }
+
+    @Test("A shared prefix is a question, not a guess")
+    func ambiguous() throws {
+        let catalog = try omarchyFixture()
+        guard case .ambiguous(let claude) = catalog.match("claude") else {
+            Issue.record("claude should be ambiguous")
+            return
+        }
+        #expect(Set(claude.map(\.id)) == ["install.ai.cli.claude", "install.ai.desktop.claude"])
+        guard case .ambiguous(let chrom) = catalog.match("chrom") else {
+            Issue.record("chrom should be ambiguous between Chrome and Chromium")
+            return
+        }
+        #expect(Set(chrom.map(\.id)) == ["install.browser.chrome", "install.browser.chromium"])
+        guard case .ambiguous(let git) = catalog.match("git") else {
+            Issue.record("git should begin two GitHub rows")
+            return
+        }
+        #expect(Set(git.map(\.id)) == ["install.cli.github", "install.ai.cli.copilot"])
+    }
+
+    @Test("Unknown names are not guessed", arguments: ["flux capacitor", "quantum compiler", ""])
+    func unknown(query: String) throws {
+        #expect(try omarchyFixture().match(query) == .none)
+    }
+
+    @Test("A user extension overrides fields and adds installers")
+    func extensionMerge() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("skyfall-install-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shipped = folder.appendingPathComponent("menu.jsonc")
+        let user = folder.appendingPathComponent("user.jsonc")
+        try omarchyInstallFixture.write(to: shipped, atomically: true, encoding: .utf8)
+        try #"""
+        {
+          "install.ai.desktop.t3-code": {"label": "T3 Code Nightly"},
+          "install.personal.notes": {"label": "Notes", "action": "omarchy-launch-editor ~/notes"},
+        }
+        """#.write(to: user, atomically: true, encoding: .utf8)
+        let catalog = OmarchyInstall.load(paths: [shipped.path, user.path])
+        let t3 = try #require(catalog.entry(id: "install.ai.desktop.t3-code"))
+        #expect(t3.label == "T3 Code Nightly")
+        #expect(t3.action == "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-t3-code")
+        #expect(catalog.entry(id: "install.personal.notes")?.action == "omarchy-launch-editor ~/notes")
+    }
+}
+
+@Suite struct OmarchyInstallLinkTests {
+    @Test("A curated link names a row, never a command")
+    func curated() throws {
+        let catalog = try omarchyFixture()
+        let entry = try #require(catalog.entry(id: "install.ai.desktop.t3-code"))
+        let link = try #require(OmarchyInstall.curatedLink(for: entry))
+        #expect(OmarchyInstall.parseLink(link, catalog: catalog) == .curated(entry, force: false))
+        let forced = try #require(OmarchyInstall.curatedLink(for: entry, force: true))
+        #expect(OmarchyInstall.parseLink(forced, catalog: catalog) == .curated(entry, force: true))
+        // A submenu has no action to run.
+        let submenu = try #require(catalog.entry(id: "install.browser"))
+        #expect(OmarchyInstall.curatedLink(for: submenu) == nil)
+    }
+
+    @Test("Package links carry one valid Arch package name")
+    func packages() throws {
+        let catalog = try omarchyFixture()
+        let link = try #require(OmarchyInstall.packageLink(name: "g++", aur: true))
+        #expect(OmarchyInstall.parseLink(link, catalog: catalog) == .package(name: "g++", aur: true))
+        let repo = try #require(OmarchyInstall.packageLink(name: "jq", aur: false))
+        #expect(OmarchyInstall.parseLink(repo, catalog: catalog) == .package(name: "jq", aur: false))
+        #expect(OmarchyInstall.packageLink(name: "--evil", aur: false) == nil)
+        #expect(OmarchyInstall.packageLink(name: "jq;rm", aur: false) == nil)
+    }
+
+    @Test("Picker links carry only the two fixed keys")
+    func pickers() throws {
+        let catalog = try omarchyFixture()
+        let packages = try #require(OmarchyInstall.pickerLink(.packages))
+        let aur = try #require(OmarchyInstall.pickerLink(.aur))
+        #expect(OmarchyInstall.parseLink(packages, catalog: catalog) == .picker(.packages))
+        #expect(OmarchyInstall.parseLink(aur, catalog: catalog) == .picker(.aur))
+    }
+
+    @Test("Links that carry anything else do nothing", arguments: [
+        "omarchy-install:curated?id=install.evil",
+        "omarchy-install:curated?id=install.browser",
+        "omarchy-install:curated?id=install.ai.desktop.t3-code&action=rm+-rf+%2F",
+        "omarchy-install:curated?id=install.ai.desktop.t3-code&force=maybe",
+        "omarchy-install:curated?id=install.ai.desktop.t3-code&id=install.browser.chrome",
+        "omarchy-install:pkg?name=--evil",
+        "omarchy-install:pkg?name=jq%3Brm",
+        "omarchy-install:pkg?name=JQ",
+        "omarchy-install:pkg?name=jq&aur=maybe",
+        "omarchy-install:pkg?name=jq&extra=1",
+        "omarchy-install:picker?kind=evil",
+        "omarchy-install:picker?kind=packages&x=1",
+        "omarchy-install:other",
+        "https://example.com",
+        "omarchy-install:",
+    ])
+    func rejected(link: String) throws {
+        let catalog = try omarchyFixture()
+        #expect(OmarchyInstall.parseLink(link, catalog: catalog) == nil)
+        #expect(!OmarchyInstall.open(link))
+        #expect(!DesktopApps.open(link))
+    }
+}
+
+@Suite struct OmarchyInstallPlanTests {
+    private func plan(
+        _ task: String, catalog: OmarchyInstallCatalog,
+        status: @escaping (OmarchyInstallEntry) -> OmarchyInstallStatus = { _ in .available },
+        installed: @escaping (String) -> Bool = { _ in false },
+        repo: @escaping (String) -> Bool = { _ in false }
+    ) -> InstantPlan? {
+        omarchyInstallPlan(
+            task, catalog: catalog, status: status, packageInstalled: installed, packageInRepo: repo
+        )
+    }
+
+    private func openApp(_ plan: InstantPlan?) -> AppRef? {
+        guard case .open(let app)? = plan?.steps.first else { return nil }
+        return app
+    }
+
+    @Test("Install t3 code resolves to Omarchy's T3 Code installer")
+    func t3Code() throws {
+        let catalog = try omarchyFixture()
+        let result = plan("install t3 code", catalog: catalog)
+        #expect(result?.confirmation == true)
+        let app = try #require(openApp(result))
+        let entry = try #require(catalog.entry(id: "install.ai.desktop.t3-code"))
+        #expect(app.bundleId == "omarchy.install.curated.ai.desktop.t3-code")
+        #expect(app.name == "T3 Code")
+        #expect(app.url == OmarchyInstall.curatedLink(for: entry))
+        #expect(LinuxApps.isDesktop(app.bundleId))
+        #expect(LinuxApps.isInstallOrder(app.bundleId))
+    }
+
+    @Test("Spoken aliases resolve to curated installers", arguments: [
+        ("install google chrome", "install.browser.chrome", "Chrome"),
+        ("install vs code", "install.editor.vscode", "VSCode"),
+        ("install visual studio code", "install.editor.vscode", "VSCode"),
+        ("install fira code", "install.style.font.fira", "Fira Code"),
+        ("install bitwarden", "install.service.bitwarden", "Bitwarden"),
+        ("please install t3 code", "install.ai.desktop.t3-code", "T3 Code"),
+    ])
+    func curated(task: String, id: String, name: String) throws {
+        let catalog = try omarchyFixture()
+        let app = try #require(openApp(plan(task, catalog: catalog)))
+        #expect(app.bundleId == "omarchy.install.curated." + String(id.dropFirst("install.".count)))
+        #expect(app.name == name)
+    }
+
+    @Test("A reinstall runs the installer even when the row says installed")
+    func reinstall() throws {
+        let catalog = try omarchyFixture()
+        let entry = try #require(catalog.entry(id: "install.browser.chrome"))
+        let result = plan("reinstall chrome", catalog: catalog, status: { _ in .alreadyInstalled })
+        #expect(result?.confirmation == true)
+        let app = try #require(openApp(result))
+        let url = try #require(app.url)
+        #expect(OmarchyInstall.parseLink(url, catalog: catalog) == .curated(entry, force: true))
+    }
+
+    @Test("A curated row already installed is an answer, and one that does not apply is declined")
+    func curatedStatus() throws {
+        let catalog = try omarchyFixture()
+        guard case .answer(let text)? = plan(
+            "install chrome", catalog: catalog, status: { _ in .alreadyInstalled }
+        )?.steps.first else {
+            Issue.record("installed Chrome should answer")
+            return
+        }
+        #expect(text == "Chrome is already installed.")
+        guard case .decline(let reason)? = plan(
+            "install windows", catalog: catalog, status: { _ in .unavailable }
+        )?.steps.first else {
+            Issue.record("unavailable Windows should decline")
+            return
+        }
+        #expect(reason == "Windows is not available on this machine.")
+    }
+
+    @Test("A shared installer prefix asks which one")
+    func ambiguous() throws {
+        let catalog = try omarchyFixture()
+        guard case .ask(let question)? = plan("install claude", catalog: catalog)?.steps.first else {
+            Issue.record("claude should ask")
+            return
+        }
+        #expect(question.contains("Claude Code"))
+        #expect(question.contains("Claude Desktop"))
+    }
+
+    @Test("Unknown multiword requests are declined; single names are packages")
+    func unknown() throws {
+        let catalog = try omarchyFixture()
+        guard case .decline(let reason)? = plan("install flux capacitor", catalog: catalog)?.steps.first else {
+            Issue.record("unknown multiword should decline")
+            return
+        }
+        #expect(reason.contains("flux capacitor"))
+        guard case .decline? = plan("install ../evil", catalog: catalog)?.steps.first else {
+            Issue.record("invalid package should decline")
+            return
+        }
+        #expect(plan("open t3 code", catalog: catalog) == nil)
+        #expect(plan("installer t3 code", catalog: catalog) == nil)
+    }
+
+    @Test("Install apps opens the install page; pickers open the package pickers")
+    func navigation() throws {
+        let catalog = try omarchyFixture()
+        let menu = plan("install apps", catalog: catalog)
+        let menuApp = try #require(openApp(menu))
+        #expect(menuApp.bundleId == "omarchy.menu.install")
+        #expect(menuApp.url == "omarchy-menu:install")
+        #expect(menu?.confirmation == false)
+        #expect(LinuxApps.isDesktop(menuApp.bundleId))
+        #expect(!LinuxApps.isInstallOrder(menuApp.bundleId))
+        for task in ["install", "install something", "install software", "install desktop apps"] {
+            #expect(openApp(plan(task, catalog: catalog))?.url == "omarchy-menu:install")
+        }
+        for (task, kind) in [("install packages", "packages"), ("install a package", "packages"),
+                             ("install package", "packages"), ("install from the repos", "packages"),
+                             ("install from the AUR", "aur"), ("install aur packages", "aur"),
+                             ("install packages from the AUR", "aur"), ("install yay packages", "aur")] {
+            let result = plan(task, catalog: catalog)
+            let app = try #require(openApp(result))
+            #expect(app.url == "omarchy-install:picker?kind=\(kind)")
+            #expect(app.bundleId == "omarchy.install.picker.\(kind)")
+            #expect(result?.confirmation == false)
+            #expect(LinuxApps.isDesktop(app.bundleId))
+            #expect(!LinuxApps.isInstallOrder(app.bundleId))
+        }
+        // A submenu row opens that page of the install menu.
+        let browser = try #require(openApp(plan("install browser", catalog: catalog)))
+        #expect(browser.url == "omarchy-menu:install.browser")
+        #expect(browser.bundleId == "omarchy.menu.install.browser")
+        let font = try #require(openApp(plan("install fonts", catalog: catalog)))
+        #expect(font.url == "omarchy-menu:install.style.font")
+    }
+
+    @Test("A package that is installed is an answer")
+    func packageInstalled() throws {
+        let catalog = try omarchyFixture()
+        guard case .answer(let text)? = plan(
+            "install jq", catalog: catalog, installed: { $0 == "jq" }
+        )?.steps.first else {
+            Issue.record("installed jq should answer")
+            return
+        }
+        #expect(text == "jq is already installed.")
+        guard case .answer(let jq)? = plan(
+            "install package jq", catalog: catalog, installed: { $0 == "jq" }
+        )?.steps.first else {
+            Issue.record("explicit package jq should answer")
+            return
+        }
+        #expect(jq == "jq is already installed.")
+        guard case .decline(let reason)? = plan(
+            "reinstall jq", catalog: catalog, installed: { $0 == "jq" }
+        )?.steps.first else {
+            Issue.record("reinstalling an installed package should decline")
+            return
+        }
+        #expect(reason.contains("remove it first"))
+    }
+
+    @Test("A repository package goes through omarchy pkg add, otherwise the AUR")
+    func packages() throws {
+        let catalog = try omarchyFixture()
+        let repo = plan("install jq", catalog: catalog, repo: { $0 == "jq" })
+        let repoApp = try #require(openApp(repo))
+        #expect(repoApp.bundleId == "omarchy.install.pkg.jq")
+        #expect(repoApp.name == "jq")
+        #expect(OmarchyInstall.parseLink(try #require(repoApp.url), catalog: catalog) == .package(name: "jq", aur: false))
+        #expect(repo?.confirmation == true)
+        #expect(LinuxApps.isInstallOrder(repoApp.bundleId))
+        let aur = plan("install some-aur-pkg", catalog: catalog)
+        let aurApp = try #require(openApp(aur))
+        #expect(OmarchyInstall.parseLink(try #require(aurApp.url), catalog: catalog)
+            == .package(name: "some-aur-pkg", aur: true))
+        // An explicit AUR request stays on the AUR path even when a repository has the name.
+        let explicit = plan("install jq from the AUR", catalog: catalog, repo: { _ in true })
+        let explicitApp = try #require(openApp(explicit))
+        #expect(OmarchyInstall.parseLink(try #require(explicitApp.url), catalog: catalog)
+            == .package(name: "jq", aur: true))
+        let explicitPackage = plan("install package jq", catalog: catalog, repo: { _ in true })
+        #expect(OmarchyInstall.parseLink(try #require(openApp(explicitPackage)?.url), catalog: catalog)
+            == .package(name: "jq", aur: false))
+        let yay = plan("install yay", catalog: catalog)
+        #expect(OmarchyInstall.parseLink(try #require(openApp(yay)?.url), catalog: catalog)
+            == .package(name: "yay", aur: true))
+    }
+
+    @Test("A real package name wins over a catalog prefix")
+    func packageFirst() throws {
+        let catalog = try omarchyFixture()
+        // git begins GitHub and GitHub Copilot, but install git is the package.
+        guard case .answer(let text)? = plan(
+            "install git", catalog: catalog, installed: { $0 == "git" }, repo: { _ in true }
+        )?.steps.first else {
+            Issue.record("installed git should answer")
+            return
+        }
+        #expect(text == "git is already installed.")
+        let code = plan("install code", catalog: catalog, repo: { $0 == "code" })
+        let app = try #require(openApp(code))
+        #expect(OmarchyInstall.parseLink(try #require(app.url), catalog: catalog) == .package(name: "code", aur: false))
+        // Not a package anywhere: the unique catalog prefix still resolves.
+        let t3 = plan("install t3", catalog: catalog)
+        #expect(openApp(t3)?.bundleId == "omarchy.install.curated.ai.desktop.t3-code")
+    }
+
+    @Test("Package-only punctuation keeps a single name a package")
+    func packagePunctuation() throws {
+        let catalog = try omarchyFixture()
+        let gpp = plan("install g++", catalog: catalog)
+        #expect(OmarchyInstall.parseLink(try #require(openApp(gpp)?.url), catalog: catalog)
+            == .package(name: "g++", aur: true))
+        let goEdge = plan("install go@edge", catalog: catalog)
+        #expect(OmarchyInstall.parseLink(try #require(openApp(goEdge)?.url), catalog: catalog)
+            == .package(name: "go@edge", aur: true))
+    }
+}
